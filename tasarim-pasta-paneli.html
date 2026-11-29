@@ -220,15 +220,23 @@ async function veriYukle(sessiz){
 
 function talepBul(no){ return (VERI && VERI.talepler || []).find(t => t.no === no); }
 
+// Teslim tarihi geçmiş ve onaylanmamış (fiyat sorup dönmeyen) talepler "Aktif"te görünmez; "Tümü"nde durur.
+function aktifMi(t){
+  if(KAPALI.indexOf(t.durum) >= 0) return false;
+  if((t.durum === "Yeni" || t.durum === "Fiyat verildi") && t.teslimTarihi < VERI.bugun) return false;
+  return true;
+}
+const kimlik = t => t.ad || telGoster(t.telefon);
+
 function filtreUygun(t){
   if(filtre === "Tümü") return true;
-  if(filtre === "Aktif") return KAPALI.indexOf(t.durum) < 0;
+  if(filtre === "Aktif") return aktifMi(t);
   return t.durum === filtre;
 }
 
 function listeCiz(){
   const T = VERI.talepler;
-  const sayac = { Aktif: T.filter(t => KAPALI.indexOf(t.durum) < 0).length, "Tümü": T.length };
+  const sayac = { Aktif: T.filter(aktifMi).length, "Tümü": T.length };
   VERI.durumlar.forEach(d => sayac[d] = T.filter(t => t.durum === d).length);
   const dugmeler = ["Aktif"].concat(VERI.durumlar.filter(d => sayac[d] || d === filtre), ["Tümü"]);
   $("filtre").innerHTML = dugmeler.map(d => `<button data-f="${esc(d)}" class="${d === filtre ? "secili" : ""}">${esc(d)}<b>${sayac[d]}</b></button>`).join("");
@@ -253,7 +261,7 @@ function listeCiz(){
     const ilk = t.fotolar[0];
     html += `<div class="talep" data-no="${esc(t.no)}">
       ${ilk && FOTO[ilk] ? `<img class="kucuk-foto" src="${FOTO[ilk]}" alt="">` : `<div class="kucuk-foto" data-foto="${esc(ilk || "")}"></div>`}
-      <div><div class="ust">${esc(t.teslimSaati)} · ${esc(t.ad)}</div>
+      <div><div class="ust">${t.teslimSaati ? esc(t.teslimSaati) + " · " : ""}${esc(kimlik(t))}</div>
         <div class="alt">${esc(t.no)} · ${esc(t.kisiSayisi)} kişilik ${esc(t.icMalzeme)} · ${esc(nerede)}</div></div>
       <div class="sag"><span class="rozet ${rozetSinif(t.durum)}">${esc(t.durum)}</span>
         <div class="fiyat">${t.fiyat ? tl(t.fiyat) : ""}</div></div>
@@ -302,8 +310,9 @@ async function ac(no){
   acik = no; kirli = false;
   const sube = t.teslimSekli !== "adres";
   $("ayrinti").innerHTML = `
-    <div class="ayrinti-ust"><h2>${esc(t.no)} · ${esc(t.ad)}</h2><span class="rozet ${rozetSinif(t.durum)}">${esc(t.durum)}</span></div>
+    <div class="ayrinti-ust"><h2>${esc(t.no)} · ${esc(kimlik(t))}</h2><span class="rozet ${rozetSinif(t.durum)}">${esc(t.durum)}</span></div>
     <div id="a-bakan"></div>
+    ${t.onayZamani ? `<div class="uyari" style="background:var(--ok-soft);color:var(--ok);">Müşteri onay sayfasından onayladı (${esc(t.onayZamani.slice(0,16))}).</div>` : (t.durum === "Fiyat verildi" ? `<div class="ipucu" style="margin-bottom:10px;">Müşterinin onay bağlantısından onaylaması bekleniyor. WhatsApp'tan onaylarsa "Müşteri onayladı"ya basın.</div>` : "")}
     ${t.durum === "Değişti" && t.degisiklik ? `<div class="uyari kirmizi">Son baskıdan sonra değişti — yeniden yazdırın:\n${esc(t.degisiklik)}</div>` : ""}
     <div class="foto-sira">${t.fotolar.map(id => `<a data-foto-ac="${esc(id)}" href="#">${FOTO[id] ? `<img src="${FOTO[id]}" alt="">` : `<div class="yer" data-buyuk="${esc(id)}">Yükleniyor…</div>`}</a>`).join("") || '<div class="ipucu">Fotoğraf yok</div>'}</div>
     <div class="ekip"><fieldset><legend>Ekip</legend>
@@ -329,7 +338,7 @@ async function ac(no){
         <div class="satir"><label for="a-kisi">Kişi sayısı</label><input type="number" id="a-kisi" value="${esc(t.kisiSayisi)}"></div>
       </div>
       <div class="iki">
-        <div class="satir"><label for="a-ic">İç malzeme</label><select id="a-ic">${secenek(VERI.icMalzemeler, t.icMalzeme)}</select></div>
+        <div class="satir"><label for="a-ic">İç malzeme</label><select id="a-ic">${secenek(VERI.icMalzemeler, t.icMalzeme, "—")}</select></div>
         <div class="satir"><label for="a-yazi">Pasta yazısı</label><input type="text" id="a-yazi" value="${esc(t.pastaYazisi)}"></div>
       </div>
       <div class="satir"><label for="a-not">Tasarım notu</label><textarea id="a-not">${esc(t.tasarimNotu)}</textarea></div>
@@ -472,28 +481,28 @@ async function kopyala(metin){
   }
 }
 
+// Müşteriye özel onay sayfası: tasarim-pasta.html?t=<no>&k=<kod>
+function onayBaglantisi(t){
+  const kok = location.href.split("?")[0].split("#")[0].replace(/[^/]*$/, "");
+  return kok + "tasarim-pasta.html?t=" + encodeURIComponent(t.no) + "&k=" + encodeURIComponent(t.anahtar || "");
+}
+
 function fiyatMesaji(t){
   const f = t.fiyat || 0, adres = t.teslimSekli === "adres", u = adres ? (t.teslimatUcreti || 0) : 0;
   const s = [];
-  s.push("Merhaba " + t.ad.split(" ")[0] + ",");
-  s.push("La Vita tasarım pasta talebiniz (" + t.no + ") için bilgiler:");
+  s.push("Merhaba" + (t.ad ? " " + t.ad.split(" ")[0] : "") + ",");
+  s.push("La Vita tasarım pasta talebiniz (" + t.no + ") için fiyatımız:");
   s.push("");
-  s.push("Teslim: " + tarihYaz(t.teslimTarihi) + " " + gunAdi(t.teslimTarihi) + ", saat " + t.teslimSaati);
-  s.push("Pasta: " + t.kisiSayisi + " kişilik, " + t.icMalzeme);
+  s.push(t.kisiSayisi + " kişilik, " + tarihYaz(t.teslimTarihi) + " " + gunAdi(t.teslimTarihi));
   s.push(adres ? "Adrese teslim: " + t.bolge : "Şubeden alım: " + t.alimNoktasi);
   s.push("");
-  s.push("Pasta fiyatı: " + tl(f));
-  if(adres){ s.push("Teslimat ücreti: " + tl(u)); s.push("Toplam: " + tl(f + u)); }
+  s.push("Pasta: " + tl(f));
+  if(adres){ s.push("Teslimat: " + tl(u)); s.push("Toplam: " + tl(f + u)); }
   s.push("");
-  s.push("Ödeme: " + t.odeme + " (teslimattan sonra)");
-  if(t.odeme === "IBAN havale" && VERI.ayar.iban){
-    s.push("IBAN: " + VERI.ayar.iban);
-    if(VERI.ayar.hesapAdi) s.push("Hesap adı: " + VERI.ayar.hesapAdi);
-    s.push("Açıklamaya " + t.no + " yazmanızı rica ederiz.");
-  }
-  if(t.odeme === "Kredi kartı linki") s.push("Kredi kartı ödeme linkini ayrıca ileteceğiz.");
+  s.push("Onaylamak ve teslim bilgilerinizi girmek için:");
+  s.push(onayBaglantisi(t));
   s.push("");
-  s.push("Onaylıyorsanız \"Onaylıyorum\" yazmanız yeterli. Teşekkür ederiz.");
+  s.push("Ödeme teslimattan sonra alınır. Sorunuz olursa buradan yazabilirsiniz.");
   return s.join("\n");
 }
 
@@ -509,7 +518,7 @@ async function eylem(e){
     // WhatsApp penceresi tıklamayla hemen açılmalı (yoksa tarayıcı engeller); kayıt arkadan yapılır.
     const o = Object.assign({}, t, formAlanlari());
     if(!(o.fiyat > 0)) return bildir("Önce pasta fiyatını yazın.", true);
-    if(!o.odeme) return bildir("Ödeme yöntemini seçin.", true);
+    if(!o.anahtar) return bildir("Bu talebin onay bağlantısı yok. Paneli yenileyip tekrar deneyin.", true);
     if(e === "fiyat") waAc(telWa(o.telefon), fiyatMesaji(o));
     else if(await kopyala(fiyatMesaji(o))) bildir("Mesaj kopyalandı ✓ WhatsApp Business'ta " + telGoster(telWa(o.telefon)) + " sohbetine yapıştırın.");
     else return bildir("Kopyalanamadı. \"Fiyatı WhatsApp'tan gönder\"i kullanın.", true);

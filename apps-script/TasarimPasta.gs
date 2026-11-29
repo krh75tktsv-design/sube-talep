@@ -50,6 +50,7 @@ const SEKMELER = {
     ["TasarimDegisikligi", "tasarimDegisikligi", "m"], ["EkipNotu", "ekipNotu", "m"], ["Degisiklik", "degisiklik", "m"],
     ["BaskiSayisi", "baskiSayisi", "s"], ["Yazdirilma", "yazdirilma", "m"], ["SonDegisiklik", "sonDegisiklik", "m"],
     ["SonIslemYapan", "sonIslemYapan", "m"], ["KvkkOnay", "kvkkOnay", "m"],
+    ["Anahtar", "anahtar", "m"], ["OnayZamani", "onayZamani", "m"],   // sonradan eklendi: müşteri onay bağlantısı
   ],
   Kisiler: [["Ad", "ad", "m"], ["PIN", "pin", "m"], ["Aktif", "aktif", "b"]],
   Ayarlar: [["Anahtar", "anahtar", "m"], ["Deger", "deger", "m"], ["Aciklama", "aciklama", "m"]],
@@ -134,6 +135,12 @@ function doPost(e) {
       kilit.waitLock(25000);
       try { return json(talepGonder(v.talep || {})); } finally { kilit.releaseLock(); }
     }
+    if (v.islem === "onayBilgi") return json(onayBilgi(String(v.no || ""), String(v.anahtar || "")));
+    if (v.islem === "onayla") {
+      const kilit = LockService.getScriptLock();
+      kilit.waitLock(25000);
+      try { return json(onayla(String(v.no || ""), String(v.anahtar || ""), v.bilgi || {})); } finally { kilit.releaseLock(); }
+    }
     if (v.islem === "kisiListesi") return json({ ok: true, kisiler: kisiler().map(function (k) { return { ad: k.ad }; }) });
 
     // PIN'li işlemler (ekip paneli)
@@ -204,10 +211,16 @@ function tumSatirlar(ad) {
   });
 }
 
+// Metin ve tarih sütunları her yazışta "düz metin" biçimine alınır; yoksa e-tablo "1129-01"i tarihe,
+// "12:30"u saate, "2026-11-29 14:54:00"ı tarih-saate çevirir ve geri okurken bozulur.
 function satirYaz(ad, satir, o) {
-  const s = sekme(ad), dizi = SEKMELER[ad].map(function (a) { return hucreYaz(o[a[1]], a[2]); });
-  if (satir) s.getRange(satir, 1, 1, dizi.length).setValues([dizi]);
-  else s.appendRow(dizi);
+  const s = sekme(ad), alanlar = SEKMELER[ad];
+  const dizi = alanlar.map(function (a) { return hucreYaz(o[a[1]], a[2]); });
+  const bicim = alanlar.map(function (a) { return a[2] === "s" ? "0.##" : (a[2] === "b" ? "General" : "@"); });
+  const hedef = satir || s.getLastRow() + 1;
+  const aralik = s.getRange(hedef, 1, 1, dizi.length);
+  aralik.setNumberFormats([bicim]);
+  aralik.setValues([dizi]);
 }
 
 // ————————————————————————————————————————————— ayarlar ve listeler
@@ -262,11 +275,12 @@ function telefonWa(t) {
 
 // ————————————————————————————————————————————— müşteri formu
 
+// 1. adım (fiyat sorma): fotoğraf, kişi sayısı, teslim tarihi, teslim şekli (şube ya da ilçe), telefon, isteğe bağlı kısa not.
+// Ad, saat, iç malzeme, yazı, açık adres ve ödeme 2. adımda (onay sayfası) alınır.
 function talepGonder(t) {
   if (metin(t.web)) return { ok: true, no: "0000-00" };     // honeypot: robotlara başarılıymış gibi görün
 
-  const ad = metin(t.ad, 80), telefon = telefonWa(t.telefon);
-  if (!ad) return { ok: false, hata: "Adınızı yazın." };
+  const telefon = telefonWa(t.telefon);
   if (!/^905\d{9}$/.test(telefon)) return { ok: false, hata: "Telefon numarası 05xx xxx xx xx biçiminde olmalı." };
 
   const cache = CacheService.getScriptCache(), sayacAnahtar = "talep:" + telefon;
@@ -276,33 +290,25 @@ function talepGonder(t) {
   const bugun = bugunStr(), teslimTarihi = metin(t.teslimTarihi, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(teslimTarihi) || teslimTarihi <= bugun) return { ok: false, hata: "Teslim tarihi en erken yarın olabilir." };
   if (teslimTarihi > gunEkle(bugun, 180)) return { ok: false, hata: "Teslim tarihi en fazla 6 ay sonrası olabilir." };
-  const teslimSaati = metin(t.teslimSaati, 5);
-  if (!/^\d{2}:\d{2}$/.test(teslimSaati)) return { ok: false, hata: "Teslim saatini seçin." };
   const kisiSayisi = Math.round(Number(t.kisiSayisi));
   if (!(kisiSayisi >= 1 && kisiSayisi <= 500)) return { ok: false, hata: "Kişi sayısını yazın." };
-  const icMalzeme = metin(t.icMalzeme, 80);
-  if (icMalzemeler().indexOf(icMalzeme) < 0) return { ok: false, hata: "İç malzemeyi listeden seçin." };
 
   const teslimSekli = t.teslimSekli === "adres" ? "adres" : (t.teslimSekli === "sube" ? "sube" : "");
   if (!teslimSekli) return { ok: false, hata: "Teslim şeklini seçin." };
-  let alimNoktasi = "", bolge = "", adres = "", teslimatUcreti = null;
+  let alimNoktasi = "", bolge = "", teslimatUcreti = null;
   if (teslimSekli === "sube") {
     alimNoktasi = metin(t.alimNoktasi, 40);
     if (ALIM_NOKTALARI.indexOf(alimNoktasi) < 0) return { ok: false, hata: "Alacağınız şubeyi seçin." };
   } else {
     bolge = metin(t.bolge, 60);
     const b = teslimatlar().filter(function (x) { return x.bolge === bolge; })[0];
-    if (!b) return { ok: false, hata: "Teslimat bölgesini listeden seçin." };
+    if (!b) return { ok: false, hata: "Teslimat ilçesini listeden seçin." };
     teslimatUcreti = b.ucret;
-    adres = metin(t.adres, 400);
-    if (adres.length < 10) return { ok: false, hata: "Açık adresi yazın." };
   }
-  const odeme = metin(t.odeme, 40);
-  if (ODEMELER[teslimSekli].indexOf(odeme) < 0) return { ok: false, hata: "Ödeme yöntemini seçin." };
   if (!t.kvkk) return { ok: false, hata: "Kişisel verilerin işlenmesine onay vermeniz gerekiyor." };
 
   const fotolar = Array.isArray(t.fotolar) ? t.fotolar.slice(0, EN_COK_FOTO) : [];
-  if (!fotolar.length) return { ok: false, hata: "En az bir örnek fotoğraf ekleyin." };
+  if (!fotolar.length) return { ok: false, hata: "En az bir pasta fotoğrafı ekleyin." };
 
   const no = yeniNo();
   const klasor = DriveApp.getFolderById(ayarlar().fotoKlasorId);
@@ -317,14 +323,84 @@ function talepGonder(t) {
 
   const simdi = simdiStr();
   satirYaz("Talepler", null, {
-    no: no, olusturma: simdi, durum: "Yeni", ad: ad, telefon: telefon, teslimTarihi: teslimTarihi, teslimSaati: teslimSaati,
-    kisiSayisi: kisiSayisi, icMalzeme: icMalzeme, teslimSekli: teslimSekli, alimNoktasi: alimNoktasi, bolge: bolge, adres: adres,
-    teslimatUcreti: teslimatUcreti, odeme: odeme, pastaYazisi: metin(t.pastaYazisi, 120), tasarimNotu: metin(t.tasarimNotu, 600),
-    ekIstek: metin(t.ekIstek, 300), fotolar: idler.join(","), baskiSayisi: 0, sonDegisiklik: simdi, sonIslemYapan: "Müşteri",
-    kvkkOnay: simdi,
+    no: no, olusturma: simdi, durum: "Yeni", telefon: telefon, teslimTarihi: teslimTarihi, kisiSayisi: kisiSayisi,
+    teslimSekli: teslimSekli, alimNoktasi: alimNoktasi, bolge: bolge, teslimatUcreti: teslimatUcreti,
+    tasarimNotu: metin(t.tasarimNotu, 600), fotolar: idler.join(","), baskiSayisi: 0, sonDegisiklik: simdi,
+    sonIslemYapan: "Müşteri", kvkkOnay: simdi, anahtar: yeniAnahtar(),
   });
   cache.put(sayacAnahtar, String(sayac + 1), 3600);
   return { ok: true, no: no };
+}
+
+// Onay bağlantısı için tahmin edilemeyen kod (talebe özel).
+function yeniAnahtar() { return Utilities.getUuid().replace(/-/g, "").slice(0, 24); }
+
+// ————————————————————————————————————————————— 2. adım: müşteri onay sayfası
+
+function onayTalebi(no, anahtar) {
+  if (!no || !/^[0-9a-f]{24}$/.test(anahtar)) return null;
+  const r = bul(no);
+  return r && r.anahtar && r.anahtar === anahtar ? r : null;
+}
+
+function onayOzeti(r, ibanGoster) {
+  const ay = ayarlar(), o = {
+    no: r.no, durum: r.durum, teslimTarihi: r.teslimTarihi, kisiSayisi: r.kisiSayisi, teslimSekli: r.teslimSekli,
+    alimNoktasi: r.alimNoktasi, bolge: r.bolge, teslimatUcreti: r.teslimatUcreti, fiyat: r.fiyat,
+    ad: r.ad, teslimSaati: r.teslimSaati, icMalzeme: r.icMalzeme, pastaYazisi: r.pastaYazisi, tasarimNotu: r.tasarimNotu,
+    adres: r.adres, odeme: r.odeme, ekIstek: r.ekIstek, onaylandi: !!r.onayZamani || ["Onaylandı", "Yazdırıldı", "Değişti", "Teslim edildi", "Ödendi"].indexOf(r.durum) >= 0,
+  };
+  if (ibanGoster && r.odeme === "IBAN havale") { o.iban = ay.iban || ""; o.hesapAdi = ay.hesapAdi || ""; }
+  return o;
+}
+
+function onayBilgi(no, anahtar) {
+  const r = onayTalebi(no, anahtar);
+  if (!r) return { ok: false, hata: "Bağlantı geçersiz. Lütfen WhatsApp'tan bize yazın." };
+  const o = onayOzeti(r, true);
+  return {
+    ok: true, talep: o, bugun: bugunStr(), icMalzemeler: icMalzemeler(), odemeler: ODEMELER,
+    isletmeWhatsapp: telefonWa(ayarlar().isletmeWhatsapp),
+  };
+}
+
+function onayla(no, anahtar, b) {
+  const r = onayTalebi(no, anahtar);
+  if (!r) return { ok: false, hata: "Bağlantı geçersiz. Lütfen WhatsApp'tan bize yazın." };
+  if (r.durum === "İptal") return { ok: false, hata: "Bu talep iptal edilmiş. Lütfen WhatsApp'tan bize yazın." };
+  if (!(Number(r.fiyat) > 0)) return { ok: false, hata: "Bu talebin fiyatı henüz verilmedi." };
+  if (onayOzeti(r).onaylandi) return { ok: true, talep: onayOzeti(r, true), zatenOnayli: true };
+
+  const ad = metin(b.ad, 80);
+  if (!ad) return { ok: false, hata: "Adınızı soyadınızı yazın." };
+  const teslimSaati = metin(b.teslimSaati, 5);
+  if (!/^\d{2}:\d{2}$/.test(teslimSaati)) return { ok: false, hata: "Teslim saatini seçin." };
+  const icMalzeme = metin(b.icMalzeme, 80);
+  if (icMalzemeler().indexOf(icMalzeme) < 0) return { ok: false, hata: "İç malzemeyi listeden seçin." };
+  let adres = "";
+  if (r.teslimSekli === "adres") {
+    adres = metin(b.adres, 400);
+    if (adres.length < 10) return { ok: false, hata: "Açık adresi yazın." };
+  }
+  const odeme = metin(b.odeme, 40);
+  if ((ODEMELER[r.teslimSekli] || []).indexOf(odeme) < 0) return { ok: false, hata: "Ödeme yöntemini seçin." };
+
+  r.ad = ad; r.teslimSaati = teslimSaati; r.icMalzeme = icMalzeme; r.adres = adres; r.odeme = odeme;
+  r.pastaYazisi = metin(b.pastaYazisi, 120);
+  if (metin(b.tasarimNotu)) r.tasarimNotu = metin(b.tasarimNotu, 600);
+  r.ekIstek = metin(b.ekIstek, 300);
+  // Fiş onaydan önce yazdırıldıysa atölyedeki kâğıtta saat, iç, adres yok: yeniden yazdırılmalı.
+  if (Number(r.baskiSayisi || 0) > 0) {
+    r.durum = "Değişti";
+    r.degisiklik = (r.degisiklik ? r.degisiklik + "\n" : "") + "Müşteri onayladı: saat " + teslimSaati + ", " + icMalzeme + (adres ? ", adres eklendi" : "");
+  } else {
+    r.durum = "Onaylandı";
+  }
+  r.onayZamani = simdiStr();
+  r.sonDegisiklik = r.onayZamani;
+  r.sonIslemYapan = "Müşteri (onay)";
+  satirYaz("Talepler", r._satir, r);
+  return { ok: true, talep: onayOzeti(r, true) };
 }
 
 // Talep no: AAGG-NN (ör. 1129-03), oluşturma gününe göre sıra.
@@ -377,9 +453,15 @@ function disTalep(r) {
 function veriPaketi(kisi) {
   const alt = gunEkle(bugunStr(), -LISTE_GUN);
   const ay = ayarlar();
-  const talepler = tumSatirlar("Talepler").filter(function (r) {
+  const satirlar = tumSatirlar("Talepler").filter(function (r) {
     return r.no && (r.teslimTarihi >= alt || r.durum === "Yeni");
-  }).map(disTalep);
+  });
+  // Onay bağlantısı kodu olmayan eski talepler için kod üret (sürüm değişmesin diye SonDegisiklik'e dokunmadan).
+  const kodSutun = SEKMELER.Talepler.map(function (a) { return a[1]; }).indexOf("anahtar") + 1;
+  satirlar.forEach(function (r) {
+    if (!r.anahtar) { r.anahtar = yeniAnahtar(); sekme("Talepler").getRange(r._satir, kodSutun).setNumberFormat("@").setValue(r.anahtar); }
+  });
+  const talepler = satirlar.map(disTalep);
   return {
     ok: true, kisi: { ad: kisi.ad }, bugun: bugunStr(), simdi: simdiStr(), talepler: talepler,
     durumlar: DURUMLAR, alimNoktalari: ALIM_NOKTALARI, cikisYerleri: CIKIS_YERLERI, odemeler: ODEMELER,
@@ -442,7 +524,7 @@ function talepKaydet(kisi, no, surum, alanlar) {
   }
 
   // Yazdırıldıktan sonra fişe giren bir alan değiştiyse atölyedeki kâğıt eskidi.
-  if (notlar.length && Number(r.baskiSayisi || 0) > 0 && ["Yazdırıldı", "Değişti", "Onaylandı"].indexOf(r.durum) >= 0) {
+  if (notlar.length && Number(r.baskiSayisi || 0) > 0 && ["Teslim edildi", "Ödendi", "İptal"].indexOf(r.durum) < 0) {
     r.durum = "Değişti";
     r.degisiklik = (r.degisiklik ? r.degisiklik + "\n" : "") + notlar.join("\n");
   }
