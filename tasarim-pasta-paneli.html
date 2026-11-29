@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tasarım Pasta Paneli · LA VİTA</title>
+<meta name="robots" content="noindex">
+<style>
+:root{
+  --bg:#f6f5f2; --card:#ffffff; --text:#1f2328; --text-2:#5b626b; --line:#e3e0d9;
+  --accent:#c2410c; --accent-soft:#fdf0e8; --ok:#15803d; --ok-soft:#e4f4ea; --err:#b42318; --err-soft:#fdecea;
+  --mavi:#1d4ed8; --mavi-soft:#e7eefc; --sari:#a16207; --sari-soft:#fdf6dc; --wa:#1f9d55;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#16181b; --card:#1f2327; --text:#eceff2; --text-2:#9aa3ad; --line:#323840;
+    --accent:#f08a4b; --accent-soft:#2c2118; --ok:#4ade80; --ok-soft:#14281b; --err:#f87171; --err-soft:#2d1716;
+    --mavi:#7aa2f7; --mavi-soft:#1a2238; --sari:#facc15; --sari-soft:#2a2410; --wa:#25b865; }
+}
+*{ box-sizing:border-box; }
+body{ margin:0; background:var(--bg); color:var(--text); font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; padding:0 16px 40px; }
+.kap{ max-width:980px; margin:0 auto; }
+header{ display:flex; align-items:center; justify-content:space-between; gap:10px; padding:16px 0 10px; flex-wrap:wrap; }
+h1{ font-size:19px; margin:0; }
+.kart{ background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:14px; }
+label{ display:block; font-size:12.5px; color:var(--text-2); margin:0 0 4px; font-weight:600; }
+input,select,textarea,button{ font:inherit; }
+input[type=text],input[type=tel],input[type=password],input[type=date],input[type=number],input[type=search],select,textarea{
+  width:100%; padding:10px 11px; border:1px solid var(--line); border-radius:10px; background:var(--bg); color:var(--text); font-size:15px; }
+textarea{ resize:vertical; min-height:60px; }
+input:focus,select:focus,textarea:focus{ outline:2px solid var(--accent); outline-offset:0; }
+button{ border:0; border-radius:10px; padding:10px 14px; cursor:pointer; background:var(--accent); color:#fff; font-weight:700; }
+button.ikincil{ background:transparent; color:var(--text); border:1px solid var(--line); font-weight:600; }
+button.kucuk{ padding:7px 11px; font-size:13px; }
+button.wa{ background:var(--wa); }
+button.tehlike{ background:transparent; color:var(--err); border:1px solid var(--line); font-weight:600; }
+button:disabled{ opacity:.5; cursor:default; }
+.ust-dugmeler{ display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+.bildirim{ padding:10px 12px; border-radius:10px; margin-bottom:12px; font-size:14px; }
+.bildirim.ok{ background:var(--ok-soft); color:var(--ok); }
+.bildirim.hata{ background:var(--err-soft); color:var(--err); }
+.gizli{ display:none !important; }
+.satir{ margin-bottom:12px; }
+.iki{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.uc{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
+.ipucu{ font-size:12.5px; color:var(--text-2); }
+
+/* filtre */
+.filtre{ display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; }
+.filtre button{ background:var(--card); color:var(--text-2); border:1px solid var(--line); font-weight:600; padding:7px 11px; font-size:13px; }
+.filtre button.secili{ background:var(--text); color:var(--card); border-color:var(--text); }
+.filtre b{ font-variant-numeric:tabular-nums; margin-left:4px; }
+
+/* liste */
+.gun{ font-size:13px; font-weight:700; color:var(--text-2); margin:16px 2px 6px; text-transform:uppercase; letter-spacing:.04em; }
+.talep{ display:grid; grid-template-columns:64px 1fr auto; gap:12px; align-items:center; background:var(--card); border:1px solid var(--line);
+  border-radius:12px; padding:10px; margin-bottom:8px; cursor:pointer; }
+.talep:hover{ border-color:var(--text-2); }
+.talep .kucuk-foto{ width:64px; height:64px; border-radius:8px; background:var(--bg); object-fit:cover; display:block; }
+.talep .ust{ font-weight:700; }
+.talep .alt{ font-size:13px; color:var(--text-2); }
+.talep .sag{ text-align:right; }
+.talep .fiyat{ font-weight:700; font-variant-numeric:tabular-nums; margin-top:4px; }
+.rozet{ display:inline-block; padding:3px 8px; border-radius:999px; font-size:12px; font-weight:700; white-space:nowrap; }
+.r-Yeni{ background:var(--accent-soft); color:var(--accent); }
+.r-Fiyat-verildi{ background:var(--sari-soft); color:var(--sari); }
+.r-Onaylandı{ background:var(--mavi-soft); color:var(--mavi); }
+.r-Yazdırıldı{ background:var(--ok-soft); color:var(--ok); }
+.r-Değişti{ background:var(--err); color:#fff; }
+.r-Teslim-edildi,.r-Ödendi,.r-İptal{ background:var(--bg); color:var(--text-2); border:1px solid var(--line); }
+.bos{ text-align:center; color:var(--text-2); padding:30px 0; }
+
+/* ayrıntı */
+.perde{ position:fixed; inset:0; background:rgba(0,0,0,.45); display:flex; justify-content:center; align-items:flex-start; overflow-y:auto; padding:20px 12px; z-index:10; }
+.ayrinti{ background:var(--card); border-radius:16px; width:100%; max-width:760px; padding:18px; }
+.ayrinti-ust{ display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px; }
+.ayrinti-ust h2{ margin:0; font-size:19px; }
+.uyari{ padding:10px 12px; border-radius:10px; background:var(--sari-soft); color:var(--sari); font-size:14px; margin-bottom:12px; font-weight:600; }
+.uyari.kirmizi{ background:var(--err-soft); color:var(--err); white-space:pre-line; }
+.foto-sira{ display:flex; gap:8px; margin-bottom:14px; overflow-x:auto; }
+.foto-sira a{ flex:none; }
+.foto-sira img,.foto-sira .yer{ height:150px; border-radius:10px; display:block; border:1px solid var(--line); }
+.foto-sira .yer{ width:150px; display:flex; align-items:center; justify-content:center; color:var(--text-2); font-size:13px; background:var(--bg); }
+fieldset{ border:1px solid var(--line); border-radius:12px; padding:12px 12px 2px; margin:0 0 14px; }
+legend{ font-size:13px; font-weight:700; padding:0 6px; }
+.ekip fieldset{ border-color:var(--accent); }
+.toplam{ display:flex; justify-content:space-between; padding:10px 12px; background:var(--accent-soft); border-radius:10px; margin-bottom:12px; font-weight:700; font-variant-numeric:tabular-nums; }
+.eylemler{ display:flex; gap:8px; flex-wrap:wrap; position:sticky; bottom:-18px; background:var(--card); padding:12px 0 4px; border-top:1px solid var(--line); }
+.eylemler .bosluk{ flex:1; }
+@media (max-width:560px){ .iki,.uc{ grid-template-columns:1fr; } .talep{ grid-template-columns:52px 1fr; } .talep .sag{ grid-column:2; text-align:left; } .talep .kucuk-foto{ width:52px; height:52px; } }
+
+/* fiş (yazdırma) */
+#fis{ display:none; }
+@media print{
+  @page{ size:A5 portrait; margin:8mm; }
+  body{ background:#fff; color:#000; padding:0; font-size:12pt; }
+  body > *:not(#fis){ display:none !important; }
+  #fis{ display:block; color:#000; }
+}
+.f-degisti{ border:3px solid #000; text-align:center; font-weight:900; font-size:20pt; padding:4px; margin-bottom:6px; }
+.f-degisti small{ display:block; font-size:10pt; font-weight:600; white-space:pre-line; text-align:left; padding:4px 6px 0; }
+.f-ust{ display:grid; grid-template-columns:1.1fr 1.3fr 1fr; gap:6px; margin-bottom:6px; }
+.f-kutu{ border:1.5px solid #333; padding:6px 8px; }
+.f-ust .f-kutu{ text-align:center; font-weight:800; font-size:15pt; display:flex; flex-direction:column; justify-content:center; }
+.f-ust small,.f-kutu small{ display:block; font-size:8.5pt; font-weight:600; color:#444; }
+.f-orta{ display:grid; grid-template-columns:44% 1fr; gap:6px; margin-bottom:6px; }
+.f-orta img{ width:100%; max-height:62mm; object-fit:contain; display:block; }
+.f-musteri{ text-align:center; font-weight:700; font-size:12pt; line-height:1.5; }
+.f-musteri .f-fiyat{ font-size:15pt; margin-top:6px; }
+.f-teslim{ font-weight:800; font-size:14pt; margin-bottom:6px; }
+.f-blok{ margin-bottom:6px; min-height:12mm; font-size:12pt; white-space:pre-line; }
+.f-alt{ display:flex; justify-content:space-between; font-size:9pt; color:#444; margin-top:4px; }
+.f-kucukler{ display:flex; gap:4px; margin-top:4px; } .f-kucukler img{ width:30%; max-height:22mm; object-fit:cover; }
+</style>
+</head>
+<body>
+<div class="kap" id="uygulama">
+  <header>
+    <h1>Tasarım Pasta Siparişleri</h1>
+    <div class="ust-dugmeler gizli" id="ust">
+      <span id="kim" style="font-size:13px;color:var(--text-2);"></span>
+      <button class="ikincil kucuk" id="btn-yenile">Yenile</button>
+      <button class="ikincil kucuk" id="btn-pin">PIN</button>
+      <button class="ikincil kucuk" id="btn-cikis">Çıkış</button>
+    </div>
+  </header>
+
+  <div id="bildirim"></div>
+
+  <div class="kart" id="giris-kart" style="max-width:420px;">
+    <div class="satir"><label for="g-ad">Adınız</label><select id="g-ad"><option value="">Yükleniyor…</option></select></div>
+    <div class="satir"><label for="g-pin">PIN</label><input type="password" id="g-pin" inputmode="numeric" autocomplete="current-password" placeholder="••••"></div>
+    <button id="btn-giris" style="width:100%;">Giriş yap</button>
+  </div>
+
+  <div id="ana" class="gizli">
+    <div class="filtre" id="filtre"></div>
+    <div class="satir" style="max-width:360px;"><input type="search" id="ara" placeholder="Ara: ad, telefon, talep no"></div>
+    <div id="liste"></div>
+  </div>
+</div>
+
+<div class="perde gizli" id="perde"><div class="ayrinti" id="ayrinti"></div></div>
+<div id="fis"></div>
+
+<script>
+/* Tasarım Pasta Web App adresi (apps-script/TasarimPasta.gs dağıtılınca verilir). Veri bu dosyada tutulmaz. */
+const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxlbrgpGNY3C5wrJRWo-tVqhRRPL0Izb4iKQ0Zz6Qhzjm_tfM7focA0w3_QZpkyVuTNzA/exec";
+
+const $ = id => document.getElementById(id);
+const OTURUM_ANAHTAR = "tasarim-pasta-oturum";
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+const tl = n => (Number(n)||0).toLocaleString("tr-TR") + " TL";
+const sayiOku = v => { const t = String(v == null ? "" : v).trim().replace(/\s/g,"").replace(/tl$/i,""); if(!t) return null;
+  const n = parseFloat(t.replace(/\./g,"").replace(",",".")); return isNaN(n) ? null : n; };
+const GUNLER = ["Pazar","Pazartesi","Salı","Çarşamba","Perşembe","Cuma","Cumartesi"];
+const gunAdi = s => s ? GUNLER[new Date(s+"T12:00:00").getDay()] : "";
+const tarihYaz = s => s ? new Date(s+"T12:00:00").toLocaleDateString("tr-TR", { day:"numeric", month:"long" }) : "";
+const rozetSinif = d => "r-" + String(d).replace(/ /g, "-");
+const KAPALI = ["Teslim edildi", "Ödendi", "İptal"];
+// Türkiye cep numarası → "90XXXXXXXXXX" (wa.me biçimi); sunucudaki telefonWa ile aynı.
+const telWa = t => { let r = String(t||"").replace(/\D/g,""); if(r.indexOf("0090") === 0) r = r.slice(2);
+  if(r.length === 11 && r[0] === "0") r = "9" + r; if(r.length === 10 && r[0] === "5") r = "90" + r; return r; };
+const telGoster = t => { const r = String(t||""); return /^90\d{10}$/.test(r) ? "0" + r.slice(2,5) + " " + r.slice(5,8) + " " + r.slice(8,10) + " " + r.slice(10) : r; };
+
+let oturum = null, VERI = null, filtre = "Aktif", acik = null, kirli = false;
+const FOTO = {};   // id → data URL (oturum boyunca önbellek)
+
+function bildir(m, hata){ $("bildirim").innerHTML = m ? `<div class="bildirim ${hata ? "hata" : "ok"}">${esc(m)}</div>` : "";
+  if(m && !hata) setTimeout(() => { if($("bildirim").textContent === m) bildir(""); }, 4000); }
+
+async function api(islem, ek){
+  const govde = Object.assign({ islem }, oturum || {}, ek || {});
+  const res = await fetch(APPS_SCRIPT_URL, { method:"POST", headers:{ "Content-Type":"text/plain;charset=utf-8" }, redirect:"follow", body: JSON.stringify(govde) });
+  const c = await res.json();
+  if(c && c.yenidenGiris){ cikis(); bildir(c.hata, true); }
+  return c;
+}
+
+// ————————————————————— giriş
+
+async function kisileriGetir(){
+  try{ const c = await api("kisiListesi");
+    $("g-ad").innerHTML = '<option value="">Seçin</option>' + (c.kisiler||[]).map(k => `<option>${esc(k.ad)}</option>`).join("");
+  }catch(_){ $("g-ad").innerHTML = '<option value="">Bağlantı yok</option>'; }
+}
+async function girisYap(){
+  const ad = $("g-ad").value, pin = $("g-pin").value.trim();
+  if(!ad || !pin) return bildir("Adınızı seçip PIN'i yazın.", true);
+  $("btn-giris").disabled = true;
+  try{
+    oturum = { ad, pin };
+    const c = await api("giris");
+    if(!c.ok){ oturum = null; return bildir(c.hata, true); }
+    try{ localStorage.setItem(OTURUM_ANAHTAR, JSON.stringify(oturum)); }catch(_){}
+    $("g-pin").value = ""; bildir("");
+    await veriYukle();
+  }catch(_){ oturum = null; bildir("Bağlantı kurulamadı.", true); }
+  finally{ $("btn-giris").disabled = false; }
+}
+function cikis(){
+  oturum = null; VERI = null; kapat(true);
+  try{ localStorage.removeItem(OTURUM_ANAHTAR); }catch(_){}
+  $("ana").classList.add("gizli"); $("ust").classList.add("gizli"); $("giris-kart").classList.remove("gizli");
+  kisileriGetir();
+}
+
+async function veriYukle(sessiz){
+  try{
+    const c = await api("veri");
+    if(!c.ok){ if(!sessiz) bildir(c.hata, true); return false; }
+    VERI = c;
+    $("giris-kart").classList.add("gizli"); $("ana").classList.remove("gizli"); $("ust").classList.remove("gizli");
+    $("kim").textContent = c.kisi.ad;
+    listeCiz();
+    return true;
+  }catch(_){ if(!sessiz) bildir("Bağlantı kurulamadı.", true); return false; }
+}
+
+// ————————————————————— liste
+
+function talepBul(no){ return (VERI && VERI.talepler || []).find(t => t.no === no); }
+
+function filtreUygun(t){
+  if(filtre === "Tümü") return true;
+  if(filtre === "Aktif") return KAPALI.indexOf(t.durum) < 0;
+  return t.durum === filtre;
+}
+
+function listeCiz(){
+  const T = VERI.talepler;
+  const sayac = { Aktif: T.filter(t => KAPALI.indexOf(t.durum) < 0).length, "Tümü": T.length };
+  VERI.durumlar.forEach(d => sayac[d] = T.filter(t => t.durum === d).length);
+  const dugmeler = ["Aktif"].concat(VERI.durumlar.filter(d => sayac[d] || d === filtre), ["Tümü"]);
+  $("filtre").innerHTML = dugmeler.map(d => `<button data-f="${esc(d)}" class="${d === filtre ? "secili" : ""}">${esc(d)}<b>${sayac[d]}</b></button>`).join("");
+  const yeniSayi = sayac["Yeni"] + sayac["Değişti"];
+  document.title = (yeniSayi ? "(" + yeniSayi + ") " : "") + "Tasarım Pasta Paneli · LA VİTA";
+
+  const q = $("ara").value.trim().toLocaleLowerCase("tr");
+  const liste = T.filter(filtreUygun).filter(t => !q || [t.no, t.ad, t.telefon, telGoster(t.telefon)].join(" ").toLocaleLowerCase("tr").includes(q))
+    .sort((a,b) => (a.durum === "Değişti" ? 0 : 1) - (b.durum === "Değişti" ? 0 : 1) || (a.teslimTarihi + a.teslimSaati).localeCompare(b.teslimTarihi + b.teslimSaati));
+  if(!liste.length){ $("liste").innerHTML = '<div class="bos">Bu filtrede talep yok.</div>'; return; }
+
+  const yarin = (() => { const d = new Date(VERI.bugun+"T12:00:00"); d.setDate(d.getDate()+1); return d.toISOString().slice(0,10); })();
+  let html = "", sonGun = null;
+  liste.forEach(t => {
+    const grup = t.durum === "Değişti" ? "Değişti – yeniden yazdırılacak" : t.teslimTarihi;
+    if(grup !== sonGun){
+      sonGun = grup;
+      const baslik = t.durum === "Değişti" ? grup : (t.teslimTarihi === VERI.bugun ? "Bugün" : t.teslimTarihi === yarin ? "Yarın" : "") + " " + gunAdi(t.teslimTarihi) + " " + tarihYaz(t.teslimTarihi);
+      html += `<div class="gun">${esc(baslik)}</div>`;
+    }
+    const nerede = t.teslimSekli === "adres" ? "Adrese · " + t.bolge : "Şubeden · " + t.alimNoktasi;
+    const ilk = t.fotolar[0];
+    html += `<div class="talep" data-no="${esc(t.no)}">
+      ${ilk && FOTO[ilk] ? `<img class="kucuk-foto" src="${FOTO[ilk]}" alt="">` : `<div class="kucuk-foto" data-foto="${esc(ilk || "")}"></div>`}
+      <div><div class="ust">${esc(t.teslimSaati)} · ${esc(t.ad)}</div>
+        <div class="alt">${esc(t.no)} · ${esc(t.kisiSayisi)} kişilik ${esc(t.icMalzeme)} · ${esc(nerede)}</div></div>
+      <div class="sag"><span class="rozet ${rozetSinif(t.durum)}">${esc(t.durum)}</span>
+        <div class="fiyat">${t.fiyat ? tl(t.fiyat) : ""}</div></div>
+    </div>`;
+  });
+  $("liste").innerHTML = html;
+  kucukFotolariYukle();
+}
+
+// Listedeki küçük fotoğrafları sırayla, en çok 6 tane getir (her biri bir istek).
+async function kucukFotolariYukle(){
+  const bekleyen = Array.from(document.querySelectorAll(".kucuk-foto[data-foto]")).filter(x => x.dataset.foto).slice(0, 6);
+  for(const el of bekleyen){
+    const id = el.dataset.foto;
+    const veri = await fotoGetir(id);
+    if(veri && el.isConnected){ const img = document.createElement("img"); img.className = "kucuk-foto"; img.src = veri; el.replaceWith(img); }
+  }
+}
+async function fotoGetir(id){
+  if(FOTO[id]) return FOTO[id];
+  try{ const c = await api("foto", { id }); if(c.ok){ FOTO[id] = c.veri; return c.veri; } }catch(_){}
+  return null;
+}
+
+// ————————————————————— ayrıntı
+
+const ALAN = {   // form alanı id → talep alanı
+  "a-ad":"ad", "a-tel":"telefon", "a-tarih":"teslimTarihi", "a-saat":"teslimSaati", "a-kisi":"kisiSayisi", "a-ic":"icMalzeme",
+  "a-sekil":"teslimSekli", "a-alim":"alimNoktasi", "a-bolge":"bolge", "a-adres":"adres", "a-ucret":"teslimatUcreti", "a-odeme":"odeme",
+  "a-yazi":"pastaYazisi", "a-not":"tasarimNotu", "a-ek":"ekIstek", "a-fiyat":"fiyat", "a-cikis-saat":"cikisSaati", "a-cikis-yer":"cikisYeri",
+  "a-degisiklik":"tasarimDegisikligi", "a-ekip":"ekipNotu",
+};
+const SAYI_ALAN = ["kisiSayisi", "teslimatUcreti", "fiyat"];
+
+function secenek(liste, secili, bos){
+  const l = liste.slice(); if(secili && l.indexOf(secili) < 0) l.unshift(secili);
+  return (bos ? `<option value="">${bos}</option>` : "") + l.map(x => `<option${x === secili ? " selected" : ""}>${esc(x)}</option>`).join("");
+}
+function saatler(secili){
+  const l = []; for(let d = 6*60; d <= 22*60; d += 15) l.push(String(Math.floor(d/60)).padStart(2,"0")+":"+String(d%60).padStart(2,"0"));
+  return secenek(l, secili, "—");
+}
+
+async function ac(no){
+  const t = talepBul(no); if(!t) return;
+  acik = no; kirli = false;
+  const sube = t.teslimSekli !== "adres";
+  $("ayrinti").innerHTML = `
+    <div class="ayrinti-ust"><h2>${esc(t.no)} · ${esc(t.ad)}</h2><span class="rozet ${rozetSinif(t.durum)}">${esc(t.durum)}</span></div>
+    <div id="a-bakan"></div>
+    ${t.durum === "Değişti" && t.degisiklik ? `<div class="uyari kirmizi">Son baskıdan sonra değişti — yeniden yazdırın:\n${esc(t.degisiklik)}</div>` : ""}
+    <div class="foto-sira">${t.fotolar.map(id => `<a data-foto-ac="${esc(id)}" href="#">${FOTO[id] ? `<img src="${FOTO[id]}" alt="">` : `<div class="yer" data-buyuk="${esc(id)}">Yükleniyor…</div>`}</a>`).join("") || '<div class="ipucu">Fotoğraf yok</div>'}</div>
+    <div class="ekip"><fieldset><legend>Ekip</legend>
+      <div class="uc">
+        <div class="satir"><label for="a-fiyat">Pasta fiyatı (TL)</label><input type="text" id="a-fiyat" inputmode="decimal" value="${t.fiyat ?? ""}"></div>
+        <div class="satir"><label for="a-cikis-saat">Üretimden çıkış saati</label><select id="a-cikis-saat">${saatler(t.cikisSaati)}</select></div>
+        <div class="satir"><label for="a-cikis-yer">Çıkış yeri</label><select id="a-cikis-yer">${secenek(VERI.cikisYerleri, t.cikisYeri, "—")}</select></div>
+      </div>
+      <div class="iki">
+        <div class="satir"><label for="a-degisiklik">Tasarım değişikliği (ör. "Gemi yok")</label><textarea id="a-degisiklik">${esc(t.tasarimDegisikligi)}</textarea></div>
+        <div class="satir"><label for="a-ekip">Ekip notu (fişe basılmaz)</label><textarea id="a-ekip">${esc(t.ekipNotu)}</textarea></div>
+      </div>
+    </fieldset></div>
+    <div class="toplam" id="a-toplam"></div>
+    <fieldset><legend>Müşteri</legend>
+      <div class="iki">
+        <div class="satir"><label for="a-ad">Ad soyad</label><input type="text" id="a-ad" value="${esc(t.ad)}"></div>
+        <div class="satir"><label for="a-tel">Telefon</label><input type="tel" id="a-tel" value="${esc(telGoster(t.telefon))}"></div>
+      </div>
+      <div class="uc">
+        <div class="satir"><label for="a-tarih">Teslim tarihi</label><input type="date" id="a-tarih" value="${esc(t.teslimTarihi)}"></div>
+        <div class="satir"><label for="a-saat">Teslim saati</label><select id="a-saat">${saatler(t.teslimSaati)}</select></div>
+        <div class="satir"><label for="a-kisi">Kişi sayısı</label><input type="number" id="a-kisi" value="${esc(t.kisiSayisi)}"></div>
+      </div>
+      <div class="iki">
+        <div class="satir"><label for="a-ic">İç malzeme</label><select id="a-ic">${secenek(VERI.icMalzemeler, t.icMalzeme)}</select></div>
+        <div class="satir"><label for="a-yazi">Pasta yazısı</label><input type="text" id="a-yazi" value="${esc(t.pastaYazisi)}"></div>
+      </div>
+      <div class="satir"><label for="a-not">Tasarım notu</label><textarea id="a-not">${esc(t.tasarimNotu)}</textarea></div>
+      <div class="satir"><label for="a-ek">Ek istek</label><input type="text" id="a-ek" value="${esc(t.ekIstek)}"></div>
+      <div class="uc">
+        <div class="satir"><label for="a-sekil">Teslim şekli</label><select id="a-sekil">
+          <option value="sube"${sube ? " selected" : ""}>Şubeden alım</option><option value="adres"${!sube ? " selected" : ""}>Adrese teslim</option></select></div>
+        <div class="satir" id="a-alim-k"><label for="a-alim">Alım noktası</label><select id="a-alim">${secenek(VERI.alimNoktalari, t.alimNoktasi, "—")}</select></div>
+        <div class="satir" id="a-bolge-k"><label for="a-bolge">İlçe</label><select id="a-bolge">${secenek(VERI.teslimatlar.map(x => x.bolge).sort((a,b) => a.localeCompare(b,"tr")), t.bolge, "—")}</select></div>
+        <div class="satir" id="a-ucret-k"><label for="a-ucret">Teslimat ücreti (TL)</label><input type="text" id="a-ucret" inputmode="decimal" value="${t.teslimatUcreti ?? ""}"></div>
+      </div>
+      <div class="satir" id="a-adres-k"><label for="a-adres">Adres</label><textarea id="a-adres">${esc(t.adres)}</textarea></div>
+      <div class="satir"><label for="a-odeme">Ödeme yöntemi</label><select id="a-odeme"></select></div>
+    </fieldset>
+    <div class="ipucu" style="margin-top:8px;">${IPHONE
+      ? 'iPhone: "Fiyat mesajını kopyala"ya basın, <b>WhatsApp Business</b>\'ı açın, müşterinin sohbetine yapıştırıp gönderin.'
+      : 'WhatsApp açılınca üstte <b>işletme hesabının</b> göründüğünü kontrol edin. Kişisel WhatsApp açıldıysa göndermeyin, "Mesajı kopyala" ile Business\'a yapıştırın.'}</div>
+    <div class="eylemler" id="a-eylemler"></div>`;
+  sekilGoster(true);
+  toplamGoster();
+  eylemleriCiz();
+  $("perde").classList.remove("gizli");
+  document.body.style.overflow = "hidden";
+
+  api("inceliyorum", { no }).then(c => {
+    if(c && c.ok && c.bakan && acik === no) $("a-bakan").innerHTML = `<div class="uyari">${esc(c.bakan.ad)} da bu talebe bakıyor (${esc(c.bakan.zaman.slice(11,16))}). Aynı müşteriye iki kez yazmayın.</div>`;
+  }).catch(() => {});
+  for(const id of t.fotolar){
+    const veri = await fotoGetir(id);
+    const yer = document.querySelector(`[data-buyuk="${CSS.escape(id)}"]`);
+    if(veri && yer){ const img = document.createElement("img"); img.src = veri; img.alt = ""; yer.replaceWith(img); }
+  }
+}
+
+function sekilGoster(ilk){
+  const t = talepBul(acik), adres = $("a-sekil").value === "adres";
+  ["a-bolge-k", "a-ucret-k", "a-adres-k"].forEach(id => $(id).classList.toggle("gizli", !adres));
+  $("a-alim-k").classList.toggle("gizli", adres);
+  const onceki = ilk ? t.odeme : $("a-odeme").value;
+  $("a-odeme").innerHTML = secenek(VERI.odemeler[adres ? "adres" : "sube"], onceki, "—");
+}
+
+function toplamGoster(){
+  const f = sayiOku($("a-fiyat").value) || 0, adres = $("a-sekil").value === "adres", u = adres ? (sayiOku($("a-ucret").value) || 0) : 0;
+  $("a-toplam").innerHTML = f ? `<span>Toplam${u ? " (pasta " + tl(f) + " + teslimat " + tl(u) + ")" : ""}</span><span>${tl(f + u)}</span>` : `<span>Fiyat henüz verilmedi</span><span></span>`;
+}
+
+function formAlanlari(){
+  const o = {};
+  Object.keys(ALAN).forEach(id => {
+    const alan = ALAN[id]; let v = $(id).value;
+    if(SAYI_ALAN.indexOf(alan) >= 0) v = sayiOku(v);
+    o[alan] = v;
+  });
+  if(o.teslimSekli === "adres") o.alimNoktasi = ""; else { o.bolge = ""; o.adres = ""; o.teslimatUcreti = null; }
+  return o;
+}
+function degisenler(){
+  const t = talepBul(acik), o = formAlanlari(), d = {};
+  Object.keys(o).forEach(k => {
+    const eski = t[k] == null ? "" : t[k], yeni = o[k] == null ? "" : o[k];
+    if(k === "telefon"){ if(String(yeni).replace(/\D/g,"").slice(-10) !== String(eski).slice(-10)) d[k] = yeni; return; }
+    if(String(eski) !== String(yeni)) d[k] = o[k];
+  });
+  return d;
+}
+
+function eylemleriCiz(){
+  const t = talepBul(acik), d = t.durum;
+  const dugme = (eylem, yazi, sinif) => `<button data-e="${eylem}" class="${sinif || ""}">${yazi}</button>`;
+  let h = dugme("kaydet", "Kaydet");
+  // iPhone'da bağlantı çoğu zaman kişisel WhatsApp'ı açtığı için ana yol kopyala-yapıştır.
+  if(IPHONE){ h += dugme("kopyala", "Fiyat mesajını kopyala", "wa"); h += dugme("fiyat", "WhatsApp'ta aç", "ikincil"); }
+  else { h += dugme("fiyat", "Fiyatı WhatsApp'tan gönder", "wa"); h += dugme("kopyala", "Mesajı kopyala", "ikincil"); }
+  if(d === "Yeni" || d === "Fiyat verildi") h += dugme("onay", "Müşteri onayladı", "ikincil");
+  if(d !== "İptal") h += dugme("yazdir", d === "Değişti" ? "Yeniden yazdır" : "Fişi yazdır", d === "Değişti" ? "" : "ikincil");
+  if(["Yazdırıldı", "Onaylandı", "Değişti"].indexOf(d) >= 0) h += dugme("teslim", "Teslim edildi", "ikincil");
+  if(d === "Teslim edildi") h += dugme("odendi", "Ödendi", "ikincil");
+  h += dugme("yaz", IPHONE ? "Numarayı kopyala" : "Müşteriye yaz", "ikincil");
+  h += '<span class="bosluk"></span>';
+  if(d !== "İptal" && KAPALI.indexOf(d) < 0) h += dugme("iptal", "İptal", "tehlike");
+  if(d === "İptal") h += dugme("geri", "İptali geri al", "ikincil");
+  h += dugme("kapat", "Kapat", "ikincil");
+  $("a-eylemler").innerHTML = h;
+}
+
+function kapat(zorla){
+  if(!zorla && kirli && !confirm("Kaydedilmemiş değişiklikler var. Kapatılsın mı?")) return;
+  acik = null; kirli = false;
+  $("perde").classList.add("gizli"); document.body.style.overflow = "";
+}
+
+function talepGuncelle(yeni){
+  const i = VERI.talepler.findIndex(x => x.no === yeni.no);
+  if(i >= 0) VERI.talepler[i] = yeni; else VERI.talepler.push(yeni);
+}
+
+async function kaydet(sessiz){
+  const d = degisenler();
+  if(!Object.keys(d).length){ kirli = false; return true; }
+  const t = talepBul(acik);
+  const c = await api("talepKaydet", { no: acik, surum: t.sonDegisiklik, alanlar: d });
+  if(!c.ok){
+    bildir(c.hata, true);
+    if(c.eskimis){ const no = acik; kirli = false; await veriYukle(true); kapat(true); ac(no); }
+    return false;
+  }
+  talepGuncelle(c.talep); kirli = false;
+  if(!sessiz) bildir(c.talep.durum === "Değişti" ? "Kaydedildi. Fiş yeniden yazdırılmalı." : "Kaydedildi ✓");
+  return true;
+}
+
+async function durum(yeni){
+  const c = await api("durumDegistir", { no: acik, durum: yeni });
+  if(!c.ok){ bildir(c.hata, true); return false; }
+  talepGuncelle(c.talep); return true;
+}
+
+// Android'de hem WhatsApp hem WhatsApp Business yüklüyse bağlantı doğrudan Business uygulamasına (com.whatsapp.w4b) gider.
+// Diğer cihazlarda (iPhone, bilgisayar) wa.me bağlantısı açılır.
+const ANDROID = /Android/i.test(navigator.userAgent);
+const IPHONE = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+function waAc(telefon, mesaj){
+  const metin = mesaj ? encodeURIComponent(mesaj) : "";
+  if(ANDROID){
+    location.href = "intent://send/?phone=" + telefon + (metin ? "&text=" + metin : "") +
+      "#Intent;scheme=whatsapp;package=com.whatsapp.w4b;S.browser_fallback_url=" + encodeURIComponent("https://wa.me/" + telefon + (metin ? "?text=" + metin : "")) + ";end";
+    return;
+  }
+  window.open("https://wa.me/" + telefon + (metin ? "?text=" + metin : ""), "_blank");
+}
+
+// Mesajı panoya kopyala (bağlantı yanlış uygulamada açılırsa: Business'ta müşterinin sohbetine yapıştırılır).
+async function kopyala(metin){
+  try{ await navigator.clipboard.writeText(metin); return true; }
+  catch(_){
+    const t = document.createElement("textarea"); t.value = metin; t.style.position = "fixed"; t.style.opacity = "0";
+    document.body.appendChild(t); t.select(); let ok = false; try{ ok = document.execCommand("copy"); }catch(_){}
+    t.remove(); return ok;
+  }
+}
+
+function fiyatMesaji(t){
+  const f = t.fiyat || 0, adres = t.teslimSekli === "adres", u = adres ? (t.teslimatUcreti || 0) : 0;
+  const s = [];
+  s.push("Merhaba " + t.ad.split(" ")[0] + ",");
+  s.push("La Vita tasarım pasta talebiniz (" + t.no + ") için bilgiler:");
+  s.push("");
+  s.push("Teslim: " + tarihYaz(t.teslimTarihi) + " " + gunAdi(t.teslimTarihi) + ", saat " + t.teslimSaati);
+  s.push("Pasta: " + t.kisiSayisi + " kişilik, " + t.icMalzeme);
+  s.push(adres ? "Adrese teslim: " + t.bolge : "Şubeden alım: " + t.alimNoktasi);
+  s.push("");
+  s.push("Pasta fiyatı: " + tl(f));
+  if(adres){ s.push("Teslimat ücreti: " + tl(u)); s.push("Toplam: " + tl(f + u)); }
+  s.push("");
+  s.push("Ödeme: " + t.odeme + " (teslimattan sonra)");
+  if(t.odeme === "IBAN havale" && VERI.ayar.iban){
+    s.push("IBAN: " + VERI.ayar.iban);
+    if(VERI.ayar.hesapAdi) s.push("Hesap adı: " + VERI.ayar.hesapAdi);
+    s.push("Açıklamaya " + t.no + " yazmanızı rica ederiz.");
+  }
+  if(t.odeme === "Kredi kartı linki") s.push("Kredi kartı ödeme linkini ayrıca ileteceğiz.");
+  s.push("");
+  s.push("Onaylıyorsanız \"Onaylıyorum\" yazmanız yeterli. Teşekkür ederiz.");
+  return s.join("\n");
+}
+
+async function eylem(e){
+  const t = talepBul(acik); if(!t) return;
+  const dugmeler = $("a-eylemler").querySelectorAll("button");
+  if(e === "kapat") return kapat();
+  if(e === "yaz"){
+    if(!IPHONE) return waAc(t.telefon);
+    return bildir(await kopyala(telGoster(t.telefon)) ? "Numara kopyalandı ✓ WhatsApp Business'ta arama kutusuna yapıştırın." : "Numara: " + telGoster(t.telefon), false);
+  }
+  if(e === "fiyat" || e === "kopyala"){
+    // WhatsApp penceresi tıklamayla hemen açılmalı (yoksa tarayıcı engeller); kayıt arkadan yapılır.
+    const o = Object.assign({}, t, formAlanlari());
+    if(!(o.fiyat > 0)) return bildir("Önce pasta fiyatını yazın.", true);
+    if(!o.odeme) return bildir("Ödeme yöntemini seçin.", true);
+    if(e === "fiyat") waAc(telWa(o.telefon), fiyatMesaji(o));
+    else if(await kopyala(fiyatMesaji(o))) bildir("Mesaj kopyalandı ✓ WhatsApp Business'ta " + telGoster(telWa(o.telefon)) + " sohbetine yapıştırın.");
+    else return bildir("Kopyalanamadı. \"Fiyatı WhatsApp'tan gönder\"i kullanın.", true);
+    dugmeler.forEach(b => b.disabled = true);
+    try{
+      if(await kaydet(true) && talepBul(acik).durum === "Yeni") await durum("Fiyat verildi");
+    }finally{ yenidenCiz(); }
+    return;
+  }
+  dugmeler.forEach(b => b.disabled = true);
+  let ciz = true;   // kayıt başarısızsa formu yeniden çizme (kullanıcının yazdıkları kaybolmasın)
+  try{
+    if(e === "kaydet"){ ciz = await kaydet(); }
+    else if(e === "yazdir"){
+      if(!(await kaydet(true))) return (ciz = false);
+      const g = talepBul(acik);
+      if(!g.cikisSaati || !g.cikisYeri){ if(!confirm("Çıkış saati veya çıkış yeri boş. Yine de yazdırılsın mı?")) return; }
+      await fisYazdir(g);
+      const c = await api("yazdirildi", { no: acik });
+      if(c.ok){ talepGuncelle(c.talep); bildir("Fiş yazdırıldı ✓"); } else bildir(c.hata, true);
+    }
+    else if(kirli && !(await kaydet(true))) return (ciz = false);
+    else if(e === "onay"){ if(await durum("Onaylandı")) bildir("Onaylandı ✓ Şimdi fişi yazdırabilirsiniz."); }
+    else if(e === "teslim"){ await durum("Teslim edildi"); }
+    else if(e === "odendi"){ await durum("Ödendi"); }
+    else if(e === "iptal"){
+      const basildi = Number(t.baskiSayisi) > 0 ? "\n\nFiş atölyeye yazdırılmıştı — atölyeye haber verin." : "";
+      if(confirm(t.no + " iptal edilsin mi?" + basildi)) await durum("İptal");
+    }
+    else if(e === "geri"){ await durum(t.fiyat ? "Fiyat verildi" : "Yeni"); }
+  }catch(_){ ciz = false; bildir("Bağlantı kurulamadı. Tekrar deneyin.", true); }
+  finally{ if(ciz) yenidenCiz(); else dugmeler.forEach(b => b.disabled = false); }
+}
+
+function yenidenCiz(){
+  listeCiz();
+  if(acik){ const no = acik; const kaydir = $("perde").scrollTop; kirli = false; ac(no).then(() => {}); $("perde").scrollTop = kaydir; }
+}
+
+// ————————————————————— fiş
+
+async function fisYazdir(t){
+  const fotolar = [];
+  for(const id of t.fotolar) fotolar.push(await fotoGetir(id));
+  const adres = t.teslimSekli === "adres";
+  const cikis = !t.cikisYeri ? "" : t.cikisYeri === "Atölyeden müşteriye" ? "Atölyeden" : "Atölyeden → " + t.cikisYeri;
+  const simdi = new Date().toLocaleString("tr-TR", { day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" });
+  const degisti = t.durum === "Değişti" && Number(t.baskiSayisi) > 0;
+  const f = t.fiyat ? tl(t.fiyat) : "";
+  $("fis").innerHTML = `
+    ${degisti ? `<div class="f-degisti">DEĞİŞTİ — ${esc(simdi)}<small>${esc(t.degisiklik || "")}</small></div>` : ""}
+    <div class="f-ust">
+      <div class="f-kutu">${esc(gunAdi(t.teslimTarihi))}<small>${esc(tarihYaz(t.teslimTarihi))}</small></div>
+      <div class="f-kutu">${esc(cikis) || "&nbsp;"}<small>Çıkış yeri</small></div>
+      <div class="f-kutu">${esc(t.cikisSaati) || "&nbsp;"}<small>Üretimden çıkış</small></div>
+    </div>
+    <div class="f-kutu f-teslim">Teslimat saati: ${esc(t.teslimSaati)} · ${adres ? "ADRESE TESLİM" : "ŞUBEDEN ALIM: " + esc(t.alimNoktasi).toLocaleUpperCase("tr")}</div>
+    <div class="f-orta">
+      <div>${fotolar[0] ? `<img src="${fotolar[0]}" alt="">` : ""}
+        ${fotolar.length > 1 ? `<div class="f-kucukler">${fotolar.slice(1).filter(Boolean).map(x => `<img src="${x}" alt="">`).join("")}</div>` : ""}</div>
+      <div class="f-kutu f-musteri">
+        ${adres ? `<div>${esc(t.adres)}</div><div>${esc(t.bolge)}</div>` : `<div>Şubeden alım: ${esc(t.alimNoktasi)}</div>`}
+        <div>${esc(t.ad)}</div><div>${esc(telGoster(t.telefon))}</div>
+        <div class="f-fiyat">${esc(f)}${adres && t.teslimatUcreti ? `<small>+ teslimat ${esc(tl(t.teslimatUcreti))}</small>` : ""}</div>
+        <small>Ödeme: ${esc(t.odeme)}</small>
+      </div>
+    </div>
+    <div class="f-kutu f-blok"><b>${esc(t.kisiSayisi)} kişilik ${esc(t.icMalzeme)}</b>${t.pastaYazisi ? `\nYazı: "${esc(t.pastaYazisi)}"` : ""}</div>
+    <div class="f-kutu f-blok">${esc(t.tasarimNotu)}${t.tasarimDegisikligi ? `\n<b>DEĞİŞİKLİK: ${esc(t.tasarimDegisikligi)}</b>` : ""}</div>
+    <div class="f-kutu f-blok">${esc(t.ekIstek)}</div>
+    <div class="f-alt"><span>Talep ${esc(t.no)}</span><span>Yazdırıldı: ${esc(simdi)} · ${esc(oturum.ad)}</span></div>`;
+  await Promise.all(Array.from($("fis").querySelectorAll("img")).map(img => img.complete ? null : new Promise(r => { img.onload = img.onerror = r; })));
+  window.print();
+}
+
+// ————————————————————— olaylar
+
+$("btn-giris").addEventListener("click", girisYap);
+$("g-pin").addEventListener("keydown", e => { if(e.key === "Enter") girisYap(); });
+$("btn-cikis").addEventListener("click", () => { if(confirm("Çıkış yapılsın mı?")) cikis(); });
+$("btn-yenile").addEventListener("click", async () => { if(await veriYukle()) bildir("Yenilendi ✓"); });
+$("btn-pin").addEventListener("click", async () => {
+  const yeni = prompt("Yeni PIN (4–8 rakam):"); if(!yeni) return;
+  const c = await api("pinDegistir", { yeniPin: yeni.trim() });
+  if(c.ok){ oturum.pin = yeni.trim(); try{ localStorage.setItem(OTURUM_ANAHTAR, JSON.stringify(oturum)); }catch(_){} bildir("PIN değiştirildi ✓"); }
+  else bildir(c.hata, true);
+});
+$("filtre").addEventListener("click", e => { const b = e.target.closest("button"); if(b){ filtre = b.dataset.f; listeCiz(); } });
+$("ara").addEventListener("input", listeCiz);
+$("liste").addEventListener("click", e => { const k = e.target.closest(".talep"); if(k) ac(k.dataset.no); });
+$("perde").addEventListener("click", e => {
+  if(e.target === $("perde")) return kapat();
+  const b = e.target.closest("button[data-e]"); if(b) return eylem(b.dataset.e);
+  const a = e.target.closest("[data-foto-ac]");
+  if(a){ e.preventDefault(); const v = FOTO[a.dataset.fotoAc]; if(v){ const w = window.open(); if(w) w.document.write(`<img src="${v}" style="max-width:100%">`); } }
+});
+$("perde").addEventListener("input", e => {
+  if(!e.target.id || !ALAN[e.target.id]) return;
+  kirli = true;
+  if(e.target.id === "a-sekil") sekilGoster();
+  if(e.target.id === "a-bolge"){ const b = VERI.teslimatlar.find(x => x.bolge === e.target.value); if(b) $("a-ucret").value = b.ucret; }
+  toplamGoster();
+});
+document.addEventListener("keydown", e => { if(e.key === "Escape" && acik) kapat(); });
+
+// Açık bir talep yoksa dakikada bir yenile (yeni talepler gelsin).
+setInterval(() => { if(oturum && VERI && !acik && document.visibilityState === "visible") veriYukle(true); }, 60000);
+
+(async function baslat(){
+  let kayitli = null;
+  try{ kayitli = JSON.parse(localStorage.getItem(OTURUM_ANAHTAR) || "null"); }catch(_){}
+  if(kayitli && kayitli.ad && kayitli.pin){ oturum = kayitli; if(await veriYukle(true)) return; oturum = null; }
+  kisileriGetir();
+})();
+</script>
+</body>
+</html>
