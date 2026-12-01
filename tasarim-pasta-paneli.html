@@ -36,6 +36,9 @@ button.tehlike{ background:transparent; color:var(--err); border:1px solid var(-
 button:disabled{ opacity:.5; cursor:default; }
 .ust-dugmeler{ display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
 .bildirim{ padding:10px 12px; border-radius:10px; margin-bottom:12px; font-size:14px; }
+/* Bildirim açık pencerenin (talep ayrıntısı) üstünde görünsün */
+#bildirim{ position:fixed; top:10px; left:50%; transform:translateX(-50%); width:calc(100% - 32px); max-width:620px; z-index:30; cursor:pointer; }
+#bildirim .bildirim{ box-shadow:0 6px 24px rgba(0,0,0,.18); margin:0; }
 .bildirim.ok{ background:var(--ok-soft); color:var(--ok); }
 .bildirim.hata{ background:var(--err-soft); color:var(--err); }
 .gizli{ display:none !important; }
@@ -108,6 +111,7 @@ legend{ font-size:13px; font-weight:700; padding:0 6px; }
 .f-musteri .f-fiyat{ font-size:15pt; margin-top:6px; }
 .f-teslim{ font-weight:800; font-size:14pt; margin-bottom:6px; }
 .f-blok{ margin-bottom:6px; min-height:12mm; font-size:12pt; white-space:pre-line; }
+.f-alerji{ border:3px solid #000; font-weight:900; font-size:14pt; margin-bottom:6px; }
 .f-alt{ display:flex; justify-content:space-between; font-size:9pt; color:#444; margin-top:4px; }
 .f-kucukler{ display:flex; gap:4px; margin-top:4px; } .f-kucukler img{ width:30%; max-height:22mm; object-fit:cover; }
 </style>
@@ -118,6 +122,8 @@ legend{ font-size:13px; font-weight:700; padding:0 6px; }
     <h1>Tasarım Pasta Siparişleri</h1>
     <div class="ust-dugmeler gizli" id="ust">
       <span id="kim" style="font-size:13px;color:var(--text-2);"></span>
+      <button class="kucuk wa" id="btn-form">Form bağlantısı</button>
+      <button class="ikincil kucuk" id="btn-yeni">+ Yeni talep</button>
       <button class="ikincil kucuk" id="btn-yenile">Yenile</button>
       <button class="ikincil kucuk" id="btn-pin">PIN</button>
       <button class="ikincil kucuk" id="btn-cikis">Çıkış</button>
@@ -140,6 +146,7 @@ legend{ font-size:13px; font-weight:700; padding:0 6px; }
 </div>
 
 <div class="perde gizli" id="perde"><div class="ayrinti" id="ayrinti"></div></div>
+<div class="perde gizli" id="yeni-perde"><div class="ayrinti" id="yeni"></div></div>
 <div id="fis"></div>
 
 <script>
@@ -227,6 +234,10 @@ function aktifMi(t){
   return true;
 }
 const kimlik = t => t.ad || telGoster(t.telefon);
+// Teslim şekli: sube (şubeden alım), adres (adrese teslim), mekan (mekâna teslim; rezervasyon sahibi)
+const adresliMi = s => s === "adres" || s === "mekan";
+const SEKIL_AD = { sube: "Şubeden alım", adres: "Adrese teslim", mekan: "Mekâna teslim" };
+const sekilSecenek = secili => Object.keys(SEKIL_AD).map(k => `<option value="${k}"${k === secili ? " selected" : ""}>${SEKIL_AD[k]}</option>`).join("");
 
 function filtreUygun(t){
   if(filtre === "Tümü") return true;
@@ -240,7 +251,7 @@ function listeCiz(){
   VERI.durumlar.forEach(d => sayac[d] = T.filter(t => t.durum === d).length);
   const dugmeler = ["Aktif"].concat(VERI.durumlar.filter(d => sayac[d] || d === filtre), ["Tümü"]);
   $("filtre").innerHTML = dugmeler.map(d => `<button data-f="${esc(d)}" class="${d === filtre ? "secili" : ""}">${esc(d)}<b>${sayac[d]}</b></button>`).join("");
-  const yeniSayi = sayac["Yeni"] + sayac["Değişti"];
+  const yeniSayi = sayac["Yeni"] + sayac["Değişti"] + T.filter(t => !t.fiyat && KAPALI.indexOf(t.durum) < 0 && t.durum !== "Yeni").length;
   document.title = (yeniSayi ? "(" + yeniSayi + ") " : "") + "Tasarım Pasta Paneli · LA VİTA";
 
   const q = $("ara").value.trim().toLocaleLowerCase("tr");
@@ -257,13 +268,13 @@ function listeCiz(){
       const baslik = t.durum === "Değişti" ? grup : (t.teslimTarihi === VERI.bugun ? "Bugün" : t.teslimTarihi === yarin ? "Yarın" : "") + " " + gunAdi(t.teslimTarihi) + " " + tarihYaz(t.teslimTarihi);
       html += `<div class="gun">${esc(baslik)}</div>`;
     }
-    const nerede = t.teslimSekli === "adres" ? "Adrese · " + t.bolge : "Şubeden · " + t.alimNoktasi;
+    const nerede = adresliMi(t.teslimSekli) ? (t.teslimSekli === "mekan" ? "Mekâna · " : "Adrese · ") + t.bolge : "Şubeden · " + t.alimNoktasi;
     const ilk = t.fotolar[0];
     html += `<div class="talep" data-no="${esc(t.no)}">
       ${ilk && FOTO[ilk] ? `<img class="kucuk-foto" src="${FOTO[ilk]}" alt="">` : `<div class="kucuk-foto" data-foto="${esc(ilk || "")}"></div>`}
       <div><div class="ust">${t.teslimSaati ? esc(t.teslimSaati) + " · " : ""}${esc(kimlik(t))}</div>
         <div class="alt">${esc(t.no)} · ${esc(t.kisiSayisi)} kişilik ${esc(t.icMalzeme)} · ${esc(nerede)}</div></div>
-      <div class="sag"><span class="rozet ${rozetSinif(t.durum)}">${esc(t.durum)}</span>
+      <div class="sag">${t.alerji ? '<span class="rozet r-Değişti" title="Alerji / özel beslenme">⚠ Alerji</span> ' : ""}${!t.fiyat && KAPALI.indexOf(t.durum) < 0 ? '<span class="rozet r-Değişti">Fiyat yok</span> ' : ""}<span class="rozet ${rozetSinif(t.durum)}">${esc(t.durum)}</span>
         <div class="fiyat">${t.fiyat ? tl(t.fiyat) : ""}</div></div>
     </div>`;
   });
@@ -291,7 +302,7 @@ async function fotoGetir(id){
 const ALAN = {   // form alanı id → talep alanı
   "a-ad":"ad", "a-tel":"telefon", "a-tarih":"teslimTarihi", "a-saat":"teslimSaati", "a-kisi":"kisiSayisi", "a-ic":"icMalzeme",
   "a-sekil":"teslimSekli", "a-alim":"alimNoktasi", "a-bolge":"bolge", "a-adres":"adres", "a-ucret":"teslimatUcreti", "a-odeme":"odeme",
-  "a-yazi":"pastaYazisi", "a-not":"tasarimNotu", "a-ek":"ekIstek", "a-fiyat":"fiyat", "a-cikis-saat":"cikisSaati", "a-cikis-yer":"cikisYeri",
+  "a-yazi":"pastaYazisi", "a-not":"tasarimNotu", "a-ek":"ekIstek", "a-rez":"rezervasyonAdi", "a-alerji":"alerji", "a-fiyat":"fiyat", "a-cikis-saat":"cikisSaati", "a-cikis-yer":"cikisYeri",
   "a-degisiklik":"tasarimDegisikligi", "a-ekip":"ekipNotu",
 };
 const SAYI_ALAN = ["kisiSayisi", "teslimatUcreti", "fiyat"];
@@ -308,13 +319,16 @@ function saatler(secili){
 async function ac(no){
   const t = talepBul(no); if(!t) return;
   acik = no; kirli = false;
-  const sube = t.teslimSekli !== "adres";
+  const sube = !adresliMi(t.teslimSekli);
   $("ayrinti").innerHTML = `
     <div class="ayrinti-ust"><h2>${esc(t.no)} · ${esc(kimlik(t))}</h2><span class="rozet ${rozetSinif(t.durum)}">${esc(t.durum)}</span></div>
     <div id="a-bakan"></div>
+    ${t.alerji ? `<div class="uyari kirmizi">⚠ Alerji / özel beslenme: ${esc(t.alerji)}</div>` : ""}
+    ${!t.fiyat && KAPALI.indexOf(t.durum) < 0 ? `<div class="uyari kirmizi">Fiyat yazılmamış. WhatsApp'ta konuştuğunuz fiyatı "Pasta fiyatı" kutusuna yazıp Kaydet'e basın.</div>` : ""}
     ${t.onayZamani ? `<div class="uyari" style="background:var(--ok-soft);color:var(--ok);">Müşteri onay sayfasından onayladı (${esc(t.onayZamani.slice(0,16))}).</div>` : (t.durum === "Fiyat verildi" ? `<div class="ipucu" style="margin-bottom:10px;">Müşterinin onay bağlantısından onaylaması bekleniyor. WhatsApp'tan onaylarsa "Müşteri onayladı"ya basın.</div>` : "")}
     ${t.durum === "Değişti" && t.degisiklik ? `<div class="uyari kirmizi">Son baskıdan sonra değişti — yeniden yazdırın:\n${esc(t.degisiklik)}</div>` : ""}
-    <div class="foto-sira">${t.fotolar.map(id => `<a data-foto-ac="${esc(id)}" href="#">${FOTO[id] ? `<img src="${FOTO[id]}" alt="">` : `<div class="yer" data-buyuk="${esc(id)}">Yükleniyor…</div>`}</a>`).join("") || '<div class="ipucu">Fotoğraf yok</div>'}</div>
+    <div class="foto-sira">${t.fotolar.map(id => `<a data-foto-ac="${esc(id)}" href="#">${FOTO[id] ? `<img src="${FOTO[id]}" alt="">` : `<div class="yer" data-buyuk="${esc(id)}">Yükleniyor…</div>`}</a>`).join("")}
+      ${t.fotolar.length < 3 ? `<label class="yer" style="cursor:pointer;">＋ Fotoğraf ekle<input type="file" id="a-foto-ekle" accept="image/*" multiple style="display:none"></label>` : ""}</div>
     <div class="ekip"><fieldset><legend>Ekip</legend>
       <div class="uc">
         <div class="satir"><label for="a-fiyat">Pasta fiyatı (TL)</label><input type="text" id="a-fiyat" inputmode="decimal" value="${t.fiyat ?? ""}"></div>
@@ -341,20 +355,22 @@ async function ac(no){
         <div class="satir"><label for="a-ic">İç malzeme</label><select id="a-ic">${secenek(VERI.icMalzemeler, t.icMalzeme, "—")}</select></div>
         <div class="satir"><label for="a-yazi">Pasta yazısı</label><input type="text" id="a-yazi" value="${esc(t.pastaYazisi)}"></div>
       </div>
+      <div class="satir"><label for="a-alerji">Alerji / özel beslenme</label><input type="text" id="a-alerji" value="${esc(t.alerji)}"></div>
       <div class="satir"><label for="a-not">Tasarım notu</label><textarea id="a-not">${esc(t.tasarimNotu)}</textarea></div>
       <div class="satir"><label for="a-ek">Ek istek</label><input type="text" id="a-ek" value="${esc(t.ekIstek)}"></div>
       <div class="uc">
         <div class="satir"><label for="a-sekil">Teslim şekli</label><select id="a-sekil">
-          <option value="sube"${sube ? " selected" : ""}>Şubeden alım</option><option value="adres"${!sube ? " selected" : ""}>Adrese teslim</option></select></div>
+          ${sekilSecenek(t.teslimSekli || "sube")}</select></div>
         <div class="satir" id="a-alim-k"><label for="a-alim">Alım noktası</label><select id="a-alim">${secenek(VERI.alimNoktalari, t.alimNoktasi, "—")}</select></div>
         <div class="satir" id="a-bolge-k"><label for="a-bolge">İlçe</label><select id="a-bolge">${secenek(VERI.teslimatlar.map(x => x.bolge).sort((a,b) => a.localeCompare(b,"tr")), t.bolge, "—")}</select></div>
         <div class="satir" id="a-ucret-k"><label for="a-ucret">Teslimat ücreti (TL)</label><input type="text" id="a-ucret" inputmode="decimal" value="${t.teslimatUcreti ?? ""}"></div>
       </div>
-      <div class="satir" id="a-adres-k"><label for="a-adres">Adres</label><textarea id="a-adres">${esc(t.adres)}</textarea></div>
+      <div class="satir" id="a-adres-k"><label for="a-adres">Adres</label><textarea id="a-adres">${esc(t.adres)}</textarea>
+        <div id="a-rez-k"><label for="a-rez" style="margin-top:8px;">Rezervasyon sahibi</label><input type="text" id="a-rez" value="${esc(t.rezervasyonAdi)}"></div></div>
       <div class="satir"><label for="a-odeme">Ödeme yöntemi</label><select id="a-odeme"></select></div>
     </fieldset>
     <div class="ipucu" style="margin-top:8px;">${IPHONE
-      ? 'iPhone: "Fiyat mesajını kopyala"ya basın, <b>WhatsApp Business</b>\'ı açın, müşterinin sohbetine yapıştırıp gönderin.'
+      ? 'Müşteri fiyatı kabul edince: "Bilgi formu mesajını kopyala"ya basın, <b>WhatsApp Business</b>\'ta müşterinin sohbetine yapıştırıp gönderin.'
       : 'WhatsApp açılınca üstte <b>işletme hesabının</b> göründüğünü kontrol edin. Kişisel WhatsApp açıldıysa göndermeyin, "Mesajı kopyala" ile Business\'a yapıştırın.'}</div>
     <div class="eylemler" id="a-eylemler"></div>`;
   sekilGoster(true);
@@ -374,15 +390,16 @@ async function ac(no){
 }
 
 function sekilGoster(ilk){
-  const t = talepBul(acik), adres = $("a-sekil").value === "adres";
+  const t = talepBul(acik), sekil = $("a-sekil").value, adres = adresliMi(sekil);
   ["a-bolge-k", "a-ucret-k", "a-adres-k"].forEach(id => $(id).classList.toggle("gizli", !adres));
   $("a-alim-k").classList.toggle("gizli", adres);
+  $("a-rez-k").classList.toggle("gizli", sekil !== "mekan");
   const onceki = ilk ? t.odeme : $("a-odeme").value;
-  $("a-odeme").innerHTML = secenek(VERI.odemeler[adres ? "adres" : "sube"], onceki, "—");
+  $("a-odeme").innerHTML = secenek(VERI.odemeler[sekil] || VERI.odemeler.adres, onceki, "—");
 }
 
 function toplamGoster(){
-  const f = sayiOku($("a-fiyat").value) || 0, adres = $("a-sekil").value === "adres", u = adres ? (sayiOku($("a-ucret").value) || 0) : 0;
+  const f = sayiOku($("a-fiyat").value) || 0, adres = adresliMi($("a-sekil").value), u = adres ? (sayiOku($("a-ucret").value) || 0) : 0;
   $("a-toplam").innerHTML = f ? `<span>Toplam${u ? " (pasta " + tl(f) + " + teslimat " + tl(u) + ")" : ""}</span><span>${tl(f + u)}</span>` : `<span>Fiyat henüz verilmedi</span><span></span>`;
 }
 
@@ -393,7 +410,8 @@ function formAlanlari(){
     if(SAYI_ALAN.indexOf(alan) >= 0) v = sayiOku(v);
     o[alan] = v;
   });
-  if(o.teslimSekli === "adres") o.alimNoktasi = ""; else { o.bolge = ""; o.adres = ""; o.teslimatUcreti = null; }
+  if(adresliMi(o.teslimSekli)){ o.alimNoktasi = ""; if(o.teslimSekli !== "mekan") o.rezervasyonAdi = ""; }
+  else { o.bolge = ""; o.adres = ""; o.teslimatUcreti = null; o.rezervasyonAdi = ""; }
   return o;
 }
 function degisenler(){
@@ -411,8 +429,10 @@ function eylemleriCiz(){
   const dugme = (eylem, yazi, sinif) => `<button data-e="${eylem}" class="${sinif || ""}">${yazi}</button>`;
   let h = dugme("kaydet", "Kaydet");
   // iPhone'da bağlantı çoğu zaman kişisel WhatsApp'ı açtığı için ana yol kopyala-yapıştır.
-  if(IPHONE){ h += dugme("kopyala", "Fiyat mesajını kopyala", "wa"); h += dugme("fiyat", "WhatsApp'ta aç", "ikincil"); }
-  else { h += dugme("fiyat", "Fiyatı WhatsApp'tan gönder", "wa"); h += dugme("kopyala", "Mesajı kopyala", "ikincil"); }
+  if(!t.onayZamani && KAPALI.indexOf(d) < 0){
+    if(IPHONE){ h += dugme("kopyala", "Bilgi formu mesajını kopyala", "wa"); h += dugme("fiyat", "WhatsApp'ta aç", "ikincil"); }
+    else { h += dugme("fiyat", "Bilgi formunu WhatsApp'tan gönder", "wa"); h += dugme("kopyala", "Mesajı kopyala", "ikincil"); }
+  }
   if(d === "Yeni" || d === "Fiyat verildi") h += dugme("onay", "Müşteri onayladı", "ikincil");
   if(d !== "İptal") h += dugme("yazdir", d === "Değişti" ? "Yeniden yazdır" : "Fişi yazdır", d === "Değişti" ? "" : "ikincil");
   if(["Yazdırıldı", "Onaylandı", "Değişti"].indexOf(d) >= 0) h += dugme("teslim", "Teslim edildi", "ikincil");
@@ -487,22 +507,16 @@ function onayBaglantisi(t){
   return kok + "tasarim-pasta.html?t=" + encodeURIComponent(t.no) + "&k=" + encodeURIComponent(t.anahtar || "");
 }
 
+// Müşteri fiyatı WhatsApp'ta kabul ettikten sonra gönderilen mesaj: bilgi formu bağlantısı.
 function fiyatMesaji(t){
-  const f = t.fiyat || 0, adres = t.teslimSekli === "adres", u = adres ? (t.teslimatUcreti || 0) : 0;
+  const f = t.fiyat || 0, adres = adresliMi(t.teslimSekli), u = adres ? (t.teslimatUcreti || 0) : 0;
   const s = [];
-  s.push("Merhaba" + (t.ad ? " " + t.ad.split(" ")[0] : "") + ",");
-  s.push("La Vita tasarım pasta talebiniz (" + t.no + ") için fiyatımız:");
-  s.push("");
-  s.push(t.kisiSayisi + " kişilik, " + tarihYaz(t.teslimTarihi) + " " + gunAdi(t.teslimTarihi));
-  s.push(adres ? "Adrese teslim: " + t.bolge : "Şubeden alım: " + t.alimNoktasi);
-  s.push("");
-  s.push("Pasta: " + tl(f));
-  if(adres){ s.push("Teslimat: " + tl(u)); s.push("Toplam: " + tl(f + u)); }
-  s.push("");
-  s.push("Onaylamak ve teslim bilgilerinizi girmek için:");
+  s.push("Teşekkür ederiz! Siparişinizi tamamlamak için lütfen aşağıdaki bağlantıdaki bilgileri doldurun:");
   s.push(onayBaglantisi(t));
   s.push("");
-  s.push("Ödeme teslimattan sonra alınır. Sorunuz olursa buradan yazabilirsiniz.");
+  s.push("Sipariş " + t.no + ": " + t.kisiSayisi + " kişilik, " + tarihYaz(t.teslimTarihi) + " " + gunAdi(t.teslimTarihi) + ", " + (adres ? (t.teslimSekli === "mekan" ? "mekâna" : "adrese") + " teslim (" + t.bolge + ")" : t.alimNoktasi + " şubeden alım"));
+  s.push("Tutar: " + tl(f + u) + (adres && u ? " (pasta " + tl(f) + " + teslimat " + tl(u) + ")" : ""));
+  s.push("Ödeme teslimattan sonra alınır.");
   return s.join("\n");
 }
 
@@ -521,7 +535,7 @@ async function eylem(e){
     if(!o.anahtar) return bildir("Bu talebin onay bağlantısı yok. Paneli yenileyip tekrar deneyin.", true);
     if(e === "fiyat") waAc(telWa(o.telefon), fiyatMesaji(o));
     else if(await kopyala(fiyatMesaji(o))) bildir("Mesaj kopyalandı ✓ WhatsApp Business'ta " + telGoster(telWa(o.telefon)) + " sohbetine yapıştırın.");
-    else return bildir("Kopyalanamadı. \"Fiyatı WhatsApp'tan gönder\"i kullanın.", true);
+    else return bildir("Kopyalanamadı. \"WhatsApp'ta aç\"ı kullanın.", true);
     dugmeler.forEach(b => b.disabled = true);
     try{
       if(await kaydet(true) && talepBul(acik).durum === "Yeni") await durum("Fiyat verildi");
@@ -535,6 +549,7 @@ async function eylem(e){
     else if(e === "yazdir"){
       if(!(await kaydet(true))) return (ciz = false);
       const g = talepBul(acik);
+      if(!g.fiyat){ if(!confirm("Fiyat yazılmamış. Yine de yazdırılsın mı?")) return; }
       if(!g.cikisSaati || !g.cikisYeri){ if(!confirm("Çıkış saati veya çıkış yeri boş. Yine de yazdırılsın mı?")) return; }
       await fisYazdir(g);
       const c = await api("yazdirildi", { no: acik });
@@ -563,7 +578,7 @@ function yenidenCiz(){
 async function fisYazdir(t){
   const fotolar = [];
   for(const id of t.fotolar) fotolar.push(await fotoGetir(id));
-  const adres = t.teslimSekli === "adres";
+  const adres = adresliMi(t.teslimSekli);
   const cikis = !t.cikisYeri ? "" : t.cikisYeri === "Atölyeden müşteriye" ? "Atölyeden" : "Atölyeden → " + t.cikisYeri;
   const simdi = new Date().toLocaleString("tr-TR", { day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" });
   const degisti = t.durum === "Değişti" && Number(t.baskiSayisi) > 0;
@@ -575,18 +590,19 @@ async function fisYazdir(t){
       <div class="f-kutu">${esc(cikis) || "&nbsp;"}<small>Çıkış yeri</small></div>
       <div class="f-kutu">${esc(t.cikisSaati) || "&nbsp;"}<small>Üretimden çıkış</small></div>
     </div>
-    <div class="f-kutu f-teslim">Teslimat saati: ${esc(t.teslimSaati)} · ${adres ? "ADRESE TESLİM" : "ŞUBEDEN ALIM: " + esc(t.alimNoktasi).toLocaleUpperCase("tr")}</div>
+    <div class="f-kutu f-teslim">Teslimat saati: ${esc(t.teslimSaati)} · ${adres ? (t.teslimSekli === "mekan" ? "MEKÂNA TESLİM" : "ADRESE TESLİM") : "ŞUBEDEN ALIM: " + esc(t.alimNoktasi).toLocaleUpperCase("tr")}</div>
     <div class="f-orta">
       <div>${fotolar[0] ? `<img src="${fotolar[0]}" alt="">` : ""}
         ${fotolar.length > 1 ? `<div class="f-kucukler">${fotolar.slice(1).filter(Boolean).map(x => `<img src="${x}" alt="">`).join("")}</div>` : ""}</div>
       <div class="f-kutu f-musteri">
-        ${adres ? `<div>${esc(t.adres)}</div><div>${esc(t.bolge)}</div>` : `<div>Şubeden alım: ${esc(t.alimNoktasi)}</div>`}
+        ${adres ? `<div>${esc(t.adres)}</div><div>${esc(t.bolge)}</div>${t.rezervasyonAdi ? `<div>Rezervasyon: ${esc(t.rezervasyonAdi)}</div>` : ""}` : `<div>Şubeden alım: ${esc(t.alimNoktasi)}</div>`}
         <div>${esc(t.ad)}</div><div>${esc(telGoster(t.telefon))}</div>
         <div class="f-fiyat">${esc(f)}${adres && t.teslimatUcreti ? `<small>+ teslimat ${esc(tl(t.teslimatUcreti))}</small>` : ""}</div>
         <small>Ödeme: ${esc(t.odeme)}</small>
       </div>
     </div>
     <div class="f-kutu f-blok"><b>${esc(t.kisiSayisi)} kişilik ${esc(t.icMalzeme)}</b>${t.pastaYazisi ? `\nYazı: "${esc(t.pastaYazisi)}"` : ""}</div>
+    ${t.alerji ? `<div class="f-kutu f-alerji">⚠ ALERJİ / ÖZEL: ${esc(t.alerji)}</div>` : ""}
     <div class="f-kutu f-blok">${esc(t.tasarimNotu)}${t.tasarimDegisikligi ? `\n<b>DEĞİŞİKLİK: ${esc(t.tasarimDegisikligi)}</b>` : ""}</div>
     <div class="f-kutu f-blok">${esc(t.ekIstek)}</div>
     <div class="f-alt"><span>Talep ${esc(t.no)}</span><span>Yazdırıldı: ${esc(simdi)} · ${esc(oturum.ad)}</span></div>`;
@@ -594,11 +610,129 @@ async function fisYazdir(t){
   window.print();
 }
 
+// ————————————————————— yeni talep (1. adım ekipte: fiyat WhatsApp'ta konuşuldu, müşteri kabul etti)
+
+// Fotoğrafı küçült: uzun kenar en çok 1600 px, JPEG.
+function kucult(dosya){
+  return new Promise((coz, red) => {
+    const url = URL.createObjectURL(dosya), img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); coz(c.toDataURL("image/jpeg", 0.82));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); red(new Error("Bu fotoğraf açılamadı.")); };
+    img.src = url;
+  });
+}
+async function dosyalariKucult(liste, enCok){
+  const o = [];
+  for(const d of Array.from(liste || []).slice(0, enCok)){ try{ o.push(await kucult(d)); }catch(h){ bildir(h.message, true); } }
+  return o;
+}
+
+let YENI_FOTO = [];
+function yeniAc(){
+  YENI_FOTO = [];
+  const bolgeler = VERI.teslimatlar.map(x => x.bolge).sort((a,b) => a.localeCompare(b,"tr"));
+  const yarin = (() => { const d = new Date(VERI.bugun+"T12:00:00"); d.setDate(d.getDate()+1); return d.toISOString().slice(0,10); })();
+  $("yeni").innerHTML = `
+    <div class="ayrinti-ust"><h2>Yeni talep</h2></div>
+    <div class="ipucu" style="margin-bottom:12px;">Fiyatı WhatsApp'ta konuşup müşteri kabul ettikten sonra açın. Kaydedince müşteriye gidecek bilgi formu bağlantısı hazırlanır; adı, saati, iç malzemeyi, adresi ve ödemeyi müşteri o formda girer.</div>
+    <div class="iki">
+      <div class="satir"><label for="y-tel">Müşteri telefonu</label><input type="tel" id="y-tel" placeholder="05xx xxx xx xx"></div>
+      <div class="satir"><label for="y-tarih">Teslim tarihi</label><input type="date" id="y-tarih" min="${VERI.bugun}" value="${yarin}"></div>
+    </div>
+    <div class="iki">
+      <div class="satir"><label for="y-kisi">Kişi sayısı</label><input type="number" id="y-kisi" min="1" max="500"></div>
+      <div class="satir"><label for="y-fiyat">Pasta fiyatı (TL)</label><input type="text" id="y-fiyat" inputmode="decimal"></div>
+    </div>
+    <div class="iki">
+      <div class="satir"><label for="y-sekil">Teslim şekli</label><select id="y-sekil">${sekilSecenek("sube")}</select></div>
+      <div class="satir" id="y-alim-k"><label for="y-alim">Alım noktası</label><select id="y-alim">${secenek(VERI.alimNoktalari, "", "—")}</select></div>
+    </div>
+    <div class="iki gizli" id="y-adres-k">
+      <div class="satir"><label for="y-bolge">İlçe</label><select id="y-bolge">${secenek(bolgeler, "", "—")}</select></div>
+      <div class="satir"><label for="y-ucret">Teslimat ücreti (TL)</label><input type="text" id="y-ucret" inputmode="decimal"></div>
+    </div>
+    <div class="satir"><label for="y-not">Tasarım notu (WhatsApp'ta konuşulanlar)</label><textarea id="y-not" placeholder="Örn. gemi olmayacak, beyaz şeker hamuru"></textarea></div>
+    <div class="satir"><label>Pasta fotoğrafı (WhatsApp'tan kaydedip seçin, en fazla 3)</label>
+      <div class="foto-sira" id="y-fotolar"></div>
+      <label class="ikincil" style="display:inline-block;border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer;font-weight:600;">＋ Fotoğraf seç<input type="file" id="y-foto" accept="image/*" multiple style="display:none"></label></div>
+    <div class="toplam" id="y-toplam"><span>Toplam</span><span></span></div>
+    <div class="eylemler"><button id="y-kaydet">Kaydet</button><span class="bosluk"></span><button class="ikincil" id="y-kapat">Vazgeç</button></div>`;
+  $("yeni-perde").classList.remove("gizli"); document.body.style.overflow = "hidden";
+  yeniToplam();
+}
+function yeniKapat(){ $("yeni-perde").classList.add("gizli"); document.body.style.overflow = ""; }
+function yeniToplam(){
+  const adres = adresliMi($("y-sekil").value), f = sayiOku($("y-fiyat").value) || 0, u = adres ? (sayiOku($("y-ucret").value) || 0) : 0;
+  $("y-toplam").lastElementChild.textContent = f ? tl(f + u) : "";
+}
+function yeniFotolarCiz(){
+  $("y-fotolar").innerHTML = YENI_FOTO.map((f, i) => `<a href="#" data-y-sil="${i}" title="Kaldır"><img src="${f}" alt=""></a>`).join("");
+}
+async function yeniKaydet(){
+  const adres = adresliMi($("y-sekil").value);
+  const t = { telefon: $("y-tel").value.trim(), teslimTarihi: $("y-tarih").value, kisiSayisi: $("y-kisi").value, fiyat: sayiOku($("y-fiyat").value),
+    teslimSekli: $("y-sekil").value, alimNoktasi: adres ? "" : $("y-alim").value, bolge: adres ? $("y-bolge").value : "",
+    teslimatUcreti: adres ? sayiOku($("y-ucret").value) : null, tasarimNotu: $("y-not").value.trim(), fotolar: YENI_FOTO.slice() };
+  if(telWa(t.telefon).length !== 12) return bildir("Telefonu 05xx xxx xx xx biçiminde yazın.", true);
+  if(!(Number(t.kisiSayisi) >= 1)) return bildir("Kişi sayısını yazın.", true);
+  if(!(t.fiyat > 0)) return bildir("Pasta fiyatını yazın.", true);
+  if(!adres && !t.alimNoktasi) return bildir("Alım noktasını seçin.", true);
+  if(adres && !t.bolge) return bildir("İlçeyi seçin.", true);
+  if(!YENI_FOTO.length && !confirm("Fotoğraf eklemediniz. Fotoğrafsız kaydedilsin mi? (Sonra talebin içinden ekleyebilirsiniz.)")) return;
+  $("y-kaydet").disabled = true; $("y-kaydet").textContent = "Kaydediliyor…";
+  try{
+    const c = await api("talepOlustur", { talep: t });
+    if(!c.ok){ bildir(c.hata, true); return; }
+    talepGuncelle(c.talep); yeniKapat(); listeCiz();
+    bildir("Talep " + c.talep.no + " açıldı ✓ Şimdi bilgi formu mesajını müşteriye gönderin.");
+    ac(c.talep.no);
+  }catch(_){ bildir("Bağlantı kurulamadı.", true); }
+  finally{ const b = $("y-kaydet"); if(b){ b.disabled = false; b.textContent = "Kaydet"; } }
+}
+
 // ————————————————————— olaylar
 
 $("btn-giris").addEventListener("click", girisYap);
 $("g-pin").addEventListener("keydown", e => { if(e.key === "Enter") girisYap(); });
 $("btn-cikis").addEventListener("click", () => { if(confirm("Çıkış yapılsın mı?")) cikis(); });
+$("btn-yeni").addEventListener("click", yeniAc);
+// WhatsApp hızlı yanıtı için sabit sipariş formu bağlantısı
+const FORM_ADRESI = location.href.split("?")[0].split("#")[0].replace(/[^/]*$/, "") + "tasarim-pasta.html";
+$("btn-form").addEventListener("click", async () => {
+  bildir(await kopyala(FORM_ADRESI) ? "Form bağlantısı kopyalandı ✓ " + FORM_ADRESI : "Form bağlantısı: " + FORM_ADRESI);
+});
+$("bildirim").addEventListener("click", () => bildir(""));
+$("yeni-perde").addEventListener("click", e => {
+  if(e.target === $("yeni-perde") || e.target.id === "y-kapat") return yeniKapat();
+  if(e.target.id === "y-kaydet") return yeniKaydet();
+  const s = e.target.closest("[data-y-sil]"); if(s){ e.preventDefault(); YENI_FOTO.splice(Number(s.dataset.ySil), 1); yeniFotolarCiz(); }
+});
+$("yeni-perde").addEventListener("input", e => {
+  if(e.target.id === "y-sekil"){ const a = adresliMi(e.target.value); $("y-adres-k").classList.toggle("gizli", !a); $("y-alim-k").classList.toggle("gizli", a); }
+  if(e.target.id === "y-bolge"){ const b = VERI.teslimatlar.find(x => x.bolge === e.target.value); $("y-ucret").value = b ? b.ucret : ""; }
+  yeniToplam();
+});
+$("yeni-perde").addEventListener("change", async e => {
+  if(e.target.id !== "y-foto") return;
+  YENI_FOTO = YENI_FOTO.concat(await dosyalariKucult(e.target.files, 3 - YENI_FOTO.length)); e.target.value = ""; yeniFotolarCiz();
+});
+$("perde").addEventListener("change", async e => {
+  if(e.target.id !== "a-foto-ekle" || !acik) return;
+  const no = acik, fotolar = await dosyalariKucult(e.target.files, 3);
+  if(!fotolar.length) return;
+  bildir("Fotoğraf yükleniyor…");
+  try{
+    const c = await api("fotoEkle", { no, fotolar });
+    if(!c.ok) return bildir(c.hata, true);
+    talepGuncelle(c.talep); bildir("Fotoğraf eklendi ✓"); if(acik === no){ kirli = false; ac(no); } listeCiz();
+  }catch(_){ bildir("Bağlantı kurulamadı.", true); }
+});
 $("btn-yenile").addEventListener("click", async () => { if(await veriYukle()) bildir("Yenilendi ✓"); });
 $("btn-pin").addEventListener("click", async () => {
   const yeni = prompt("Yeni PIN (4–8 rakam):"); if(!yeni) return;

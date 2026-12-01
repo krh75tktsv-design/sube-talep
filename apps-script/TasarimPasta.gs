@@ -18,7 +18,11 @@
 const ILK_KISILER = ["Serkan Salihoğlu"];
 const ALIM_NOKTALARI = ["Nişantaşı", "Fulya", "Maslak", "Atölye", "Kireçburnu"];
 const CIKIS_YERLERI = ["Atölyeden müşteriye", "Nişantaşı", "Fulya", "Maslak", "Kireçburnu"];
-const ODEMELER = { adres: ["IBAN havale", "Kredi kartı linki"], sube: ["IBAN havale", "Kredi kartı", "Nakit"] };
+const ODEMELER = { adres: ["IBAN havale", "Kredi kartı linki"], mekan: ["IBAN havale", "Kredi kartı linki"], sube: ["IBAN havale", "Kredi kartı", "Nakit"] };
+// Teslim şekilleri: sube = şubeden alım, adres = adrese teslim, mekan = mekâna (restoran, kafe) teslim (rezervasyon sahibi sorulur).
+const TESLIM_SEKILLERI = ["sube", "adres", "mekan"];
+function adresli(sekil) { return sekil === "adres" || sekil === "mekan"; }
+function sekilOku(v) { return TESLIM_SEKILLERI.indexOf(v) >= 0 ? v : ""; }
 const DURUMLAR = ["Yeni", "Fiyat verildi", "Onaylandı", "Yazdırıldı", "Değişti", "Teslim edildi", "Ödendi", "İptal"];
 const EN_COK_FOTO = 3;
 const SAATLIK_TALEP = 5;            // aynı telefondan saatte en çok talep
@@ -31,7 +35,7 @@ const TZ = "Europe/Istanbul";
 const FIS_ALANLARI = {
   teslimTarihi: "Teslim tarihi", teslimSaati: "Teslim saati", kisiSayisi: "Kişi sayısı", icMalzeme: "İç",
   teslimSekli: "Teslim", alimNoktasi: "Alım noktası", bolge: "Bölge", adres: "Adres", ad: "Ad", telefon: "Telefon",
-  pastaYazisi: "Pasta yazısı", tasarimNotu: "Tasarım notu", ekIstek: "Ek istek", fiyat: "Fiyat",
+  pastaYazisi: "Pasta yazısı", tasarimNotu: "Tasarım notu", ekIstek: "Ek istek", rezervasyonAdi: "Rezervasyon adı", alerji: "Alerji / özel beslenme", fiyat: "Fiyat",
   teslimatUcreti: "Teslimat ücreti", odeme: "Ödeme", cikisSaati: "Çıkış saati", cikisYeri: "Çıkış yeri",
   tasarimDegisikligi: "Tasarım değişikliği",
 };
@@ -51,6 +55,9 @@ const SEKMELER = {
     ["BaskiSayisi", "baskiSayisi", "s"], ["Yazdirilma", "yazdirilma", "m"], ["SonDegisiklik", "sonDegisiklik", "m"],
     ["SonIslemYapan", "sonIslemYapan", "m"], ["KvkkOnay", "kvkkOnay", "m"],
     ["Anahtar", "anahtar", "m"], ["OnayZamani", "onayZamani", "m"],   // sonradan eklendi: müşteri onay bağlantısı
+    ["RezervasyonAdi", "rezervasyonAdi", "m"],                         // mekâna (restoran, kafe) teslimde rezervasyon sahibi
+    ["Alerji", "alerji", "m"],                                         // alerji / glütensiz vb. özel beslenme notu
+    ["BoyaUyarisiOnay", "boyaUyarisiOnay", "m"],                       // müşteri gıda boyası uyarısını okuduğunu onayladı (zaman)
   ],
   Kisiler: [["Ad", "ad", "m"], ["PIN", "pin", "m"], ["Aktif", "aktif", "b"]],
   Ayarlar: [["Anahtar", "anahtar", "m"], ["Deger", "deger", "m"], ["Aciklama", "aciklama", "m"]],
@@ -161,6 +168,8 @@ function doPost(e) {
         case "durumDegistir": return json(durumDegistir(kisi, String(v.no || ""), String(v.durum || "")));
         case "yazdirildi":    return json(yazdirildi(kisi, String(v.no || "")));
         case "inceliyorum":   return json(inceliyorum(kisi, String(v.no || "")));
+        case "talepOlustur":  return json(talepOlustur(kisi, v.talep || {}));
+        case "fotoEkle":      return json(fotoEkle(kisi, String(v.no || ""), v.fotolar));
         case "pinDegistir":   return json(pinDegistir(kisi, String(v.yeniPin || "")));
         default:              return json({ ok: false, hata: "Bilinmeyen işlem: " + v.islem });
       }
@@ -275,27 +284,32 @@ function telefonWa(t) {
 
 // ————————————————————————————————————————————— müşteri formu
 
-// 1. adım (fiyat sorma): fotoğraf, kişi sayısı, teslim tarihi, teslim şekli (şube ya da ilçe), telefon, isteğe bağlı kısa not.
-// Ad, saat, iç malzeme, yazı, açık adres ve ödeme 2. adımda (onay sayfası) alınır.
+// Sabit sipariş formu (WhatsApp hızlı yanıtıyla gönderilir): müşteri fiyatı sohbette kabul ettikten sonra
+// tüm bilgileri kendisi girer. Fiyatı ekip panelde yazar. Talep doğrudan "Onaylandı" olarak düşer.
 function talepGonder(t) {
   if (metin(t.web)) return { ok: true, no: "0000-00" };     // honeypot: robotlara başarılıymış gibi görün
 
-  const telefon = telefonWa(t.telefon);
+  const ad = metin(t.ad, 80), telefon = telefonWa(t.telefon);
+  if (!ad) return { ok: false, hata: "Adınızı soyadınızı yazın." };
   if (!/^905\d{9}$/.test(telefon)) return { ok: false, hata: "Telefon numarası 05xx xxx xx xx biçiminde olmalı." };
 
   const cache = CacheService.getScriptCache(), sayacAnahtar = "talep:" + telefon;
   const sayac = Number(cache.get(sayacAnahtar) || 0);
-  if (sayac >= SAATLIK_TALEP) return { ok: false, hata: "Bu numaradan çok fazla talep gönderildi. Lütfen WhatsApp'tan bize yazın." };
+  if (sayac >= SAATLIK_TALEP) return { ok: false, hata: "Bu numaradan çok fazla sipariş gönderildi. Lütfen WhatsApp'tan bize yazın." };
 
   const bugun = bugunStr(), teslimTarihi = metin(t.teslimTarihi, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(teslimTarihi) || teslimTarihi <= bugun) return { ok: false, hata: "Teslim tarihi en erken yarın olabilir." };
   if (teslimTarihi > gunEkle(bugun, 180)) return { ok: false, hata: "Teslim tarihi en fazla 6 ay sonrası olabilir." };
+  const teslimSaati = metin(t.teslimSaati, 5);
+  if (!/^\d{2}:\d{2}$/.test(teslimSaati)) return { ok: false, hata: "Teslim saatini seçin." };
   const kisiSayisi = Math.round(Number(t.kisiSayisi));
   if (!(kisiSayisi >= 1 && kisiSayisi <= 500)) return { ok: false, hata: "Kişi sayısını yazın." };
+  const icMalzeme = metin(t.icMalzeme, 80);
+  if (icMalzemeler().indexOf(icMalzeme) < 0) return { ok: false, hata: "İç malzemeyi listeden seçin." };
 
-  const teslimSekli = t.teslimSekli === "adres" ? "adres" : (t.teslimSekli === "sube" ? "sube" : "");
+  const teslimSekli = sekilOku(t.teslimSekli);
   if (!teslimSekli) return { ok: false, hata: "Teslim şeklini seçin." };
-  let alimNoktasi = "", bolge = "", teslimatUcreti = null;
+  let alimNoktasi = "", bolge = "", adres = "", teslimatUcreti = null;
   if (teslimSekli === "sube") {
     alimNoktasi = metin(t.alimNoktasi, 40);
     if (ALIM_NOKTALARI.indexOf(alimNoktasi) < 0) return { ok: false, hata: "Alacağınız şubeyi seçin." };
@@ -304,32 +318,96 @@ function talepGonder(t) {
     const b = teslimatlar().filter(function (x) { return x.bolge === bolge; })[0];
     if (!b) return { ok: false, hata: "Teslimat ilçesini listeden seçin." };
     teslimatUcreti = b.ucret;
+    adres = metin(t.adres, 400);
+    if (adres.length < 10) return { ok: false, hata: teslimSekli === "mekan" ? "Mekânın adını ve adresini yazın." : "Açık adresi yazın." };
+    if (teslimSekli === "mekan" && !metin(t.rezervasyonAdi)) return { ok: false, hata: "Rezervasyon sahibinin adını yazın." };
   }
+  const odeme = metin(t.odeme, 40);
+  if (ODEMELER[teslimSekli].indexOf(odeme) < 0) return { ok: false, hata: "Ödeme yöntemini seçin." };
   if (!t.kvkk) return { ok: false, hata: "Kişisel verilerin işlenmesine onay vermeniz gerekiyor." };
+  if (!t.boyaUyarisi) return { ok: false, hata: "Gıda boyası uyarısını okuduğunuzu onaylayın." };
 
   const fotolar = Array.isArray(t.fotolar) ? t.fotolar.slice(0, EN_COK_FOTO) : [];
-  if (!fotolar.length) return { ok: false, hata: "En az bir pasta fotoğrafı ekleyin." };
+  if (!fotolar.length) return { ok: false, hata: "Pastanın fotoğrafını ekleyin." };
 
   const no = yeniNo();
+  const idler = fotolariKaydet(no, fotolar, 0);
+  const simdi = simdiStr();
+  satirYaz("Talepler", null, {
+    no: no, olusturma: simdi, durum: "Onaylandı", ad: ad, telefon: telefon, teslimTarihi: teslimTarihi, teslimSaati: teslimSaati,
+    kisiSayisi: kisiSayisi, icMalzeme: icMalzeme, teslimSekli: teslimSekli, alimNoktasi: alimNoktasi, bolge: bolge, adres: adres,
+    teslimatUcreti: teslimatUcreti, odeme: odeme, pastaYazisi: metin(t.pastaYazisi, 120), tasarimNotu: metin(t.tasarimNotu, 600),
+    rezervasyonAdi: teslimSekli === "mekan" ? metin(t.rezervasyonAdi, 80) : "", alerji: metin(t.alerji, 300), boyaUyarisiOnay: simdi,
+    fotolar: idler.join(","), baskiSayisi: 0, sonDegisiklik: simdi, sonIslemYapan: "Müşteri (form)",
+    kvkkOnay: simdi, onayZamani: simdi, anahtar: yeniAnahtar(),
+  });
+  cache.put(sayacAnahtar, String(sayac + 1), 3600);
+  const sonuc = { ok: true, no: no };
+  if (odeme === "IBAN havale") { const ay = ayarlar(); sonuc.iban = ay.iban || ""; sonuc.hesapAdi = ay.hesapAdi || ""; }
+  return sonuc;
+}
+
+// data:image/... adreslerini Drive'daki özel klasöre kaydeder, dosya kimliklerini döner.
+function fotolariKaydet(no, fotolar, baslangic) {
   const klasor = DriveApp.getFolderById(ayarlar().fotoKlasorId);
-  const idler = fotolar.map(function (f, i) {
+  return fotolar.map(function (f, i) {
     const m = String(f || "").match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/);
     if (!m) throw new Error("Fotoğraf okunamadı. Lütfen başka bir fotoğraf deneyin.");
     const bayt = Utilities.base64Decode(m[2]);
     if (bayt.length > 4 * 1024 * 1024) throw new Error("Fotoğraf çok büyük.");
     const uzanti = m[1].split("/")[1].replace("jpeg", "jpg");
-    return klasor.createFile(Utilities.newBlob(bayt, m[1], no + "-" + (i + 1) + "." + uzanti)).getId();
+    return klasor.createFile(Utilities.newBlob(bayt, m[1], no + "-" + (baslangic + i + 1) + "." + uzanti)).getId();
   });
+}
 
+// Ekip, fiyatı WhatsApp'ta konuşup müşteri kabul edince talebi panelden açar (1. adım elle).
+function talepOlustur(kisi, t) {
+  const telefon = telefonWa(t.telefon);
+  if (!/^905\d{9}$/.test(telefon)) return { ok: false, hata: "Telefon numarası 05xx xxx xx xx biçiminde olmalı." };
+  const teslimTarihi = metin(t.teslimTarihi, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(teslimTarihi) || teslimTarihi < bugunStr()) return { ok: false, hata: "Teslim tarihini seçin (bugün ya da sonrası)." };
+  const kisiSayisi = Math.round(Number(t.kisiSayisi));
+  if (!(kisiSayisi >= 1 && kisiSayisi <= 500)) return { ok: false, hata: "Kişi sayısını yazın." };
+  const teslimSekli = sekilOku(t.teslimSekli);
+  if (!teslimSekli) return { ok: false, hata: "Teslim şeklini seçin." };
+  let alimNoktasi = "", bolge = "", teslimatUcreti = null;
+  if (teslimSekli === "sube") {
+    alimNoktasi = metin(t.alimNoktasi, 40);
+    if (ALIM_NOKTALARI.indexOf(alimNoktasi) < 0) return { ok: false, hata: "Alım noktasını seçin." };
+  } else {
+    bolge = metin(t.bolge, 60);
+    if (!bolge) return { ok: false, hata: "İlçeyi seçin." };
+    const b = teslimatlar().filter(function (x) { return x.bolge === bolge; })[0];
+    teslimatUcreti = t.teslimatUcreti === "" || t.teslimatUcreti === null || t.teslimatUcreti === undefined ? (b ? b.ucret : null) : Number(t.teslimatUcreti);
+  }
+  const fiyat = t.fiyat === "" || t.fiyat === null || t.fiyat === undefined ? null : Number(t.fiyat);
+  if (fiyat !== null && !(fiyat > 0)) return { ok: false, hata: "Fiyat geçersiz." };
+  const fotolar = Array.isArray(t.fotolar) ? t.fotolar.slice(0, EN_COK_FOTO) : [];
+
+  const no = yeniNo();
+  const idler = fotolariKaydet(no, fotolar, 0);
   const simdi = simdiStr();
-  satirYaz("Talepler", null, {
-    no: no, olusturma: simdi, durum: "Yeni", telefon: telefon, teslimTarihi: teslimTarihi, kisiSayisi: kisiSayisi,
-    teslimSekli: teslimSekli, alimNoktasi: alimNoktasi, bolge: bolge, teslimatUcreti: teslimatUcreti,
-    tasarimNotu: metin(t.tasarimNotu, 600), fotolar: idler.join(","), baskiSayisi: 0, sonDegisiklik: simdi,
-    sonIslemYapan: "Müşteri", kvkkOnay: simdi, anahtar: yeniAnahtar(),
-  });
-  cache.put(sayacAnahtar, String(sayac + 1), 3600);
-  return { ok: true, no: no };
+  const r = {
+    no: no, olusturma: simdi, durum: fiyat ? "Fiyat verildi" : "Yeni", telefon: telefon, teslimTarihi: teslimTarihi,
+    kisiSayisi: kisiSayisi, teslimSekli: teslimSekli, alimNoktasi: alimNoktasi, bolge: bolge, teslimatUcreti: teslimatUcreti,
+    fiyat: fiyat, tasarimNotu: metin(t.tasarimNotu, 600), ekipNotu: metin(t.ekipNotu, 300), fotolar: idler.join(","),
+    baskiSayisi: 0, sonDegisiklik: simdi, sonIslemYapan: kisi.ad, anahtar: yeniAnahtar(),
+  };
+  satirYaz("Talepler", null, r);
+  return { ok: true, talep: disTalep(bul(no)) };
+}
+
+function fotoEkle(kisi, no, fotolar) {
+  const r = bul(no);
+  if (!r) return { ok: false, hata: "Talep bulunamadı." };
+  const mevcut = r.fotolar ? String(r.fotolar).split(",").filter(String) : [];
+  const yeni = (Array.isArray(fotolar) ? fotolar : []).slice(0, Math.max(0, EN_COK_FOTO - mevcut.length));
+  if (!yeni.length) return { ok: false, hata: "En fazla " + EN_COK_FOTO + " fotoğraf eklenebilir." };
+  r.fotolar = mevcut.concat(fotolariKaydet(no, yeni, mevcut.length)).join(",");
+  r.sonDegisiklik = simdiStr();
+  r.sonIslemYapan = kisi.ad;
+  satirYaz("Talepler", r._satir, r);
+  return { ok: true, talep: disTalep(r) };
 }
 
 // Onay bağlantısı için tahmin edilemeyen kod (talebe özel).
@@ -348,7 +426,7 @@ function onayOzeti(r, ibanGoster) {
     no: r.no, durum: r.durum, teslimTarihi: r.teslimTarihi, kisiSayisi: r.kisiSayisi, teslimSekli: r.teslimSekli,
     alimNoktasi: r.alimNoktasi, bolge: r.bolge, teslimatUcreti: r.teslimatUcreti, fiyat: r.fiyat,
     ad: r.ad, teslimSaati: r.teslimSaati, icMalzeme: r.icMalzeme, pastaYazisi: r.pastaYazisi, tasarimNotu: r.tasarimNotu,
-    adres: r.adres, odeme: r.odeme, ekIstek: r.ekIstek, onaylandi: !!r.onayZamani || ["Onaylandı", "Yazdırıldı", "Değişti", "Teslim edildi", "Ödendi"].indexOf(r.durum) >= 0,
+    adres: r.adres, odeme: r.odeme, rezervasyonAdi: r.rezervasyonAdi, alerji: r.alerji, kvkkGerekli: !r.kvkkOnay, onaylandi: !!r.onayZamani || ["Onaylandı", "Yazdırıldı", "Değişti", "Teslim edildi", "Ödendi"].indexOf(r.durum) >= 0,
   };
   if (ibanGoster && r.odeme === "IBAN havale") { o.iban = ay.iban || ""; o.hesapAdi = ay.hesapAdi || ""; }
   return o;
@@ -378,7 +456,7 @@ function onayla(no, anahtar, b) {
   const icMalzeme = metin(b.icMalzeme, 80);
   if (icMalzemeler().indexOf(icMalzeme) < 0) return { ok: false, hata: "İç malzemeyi listeden seçin." };
   let adres = "";
-  if (r.teslimSekli === "adres") {
+  if (adresli(r.teslimSekli)) {
     adres = metin(b.adres, 400);
     if (adres.length < 10) return { ok: false, hata: "Açık adresi yazın." };
   }
@@ -388,7 +466,13 @@ function onayla(no, anahtar, b) {
   r.ad = ad; r.teslimSaati = teslimSaati; r.icMalzeme = icMalzeme; r.adres = adres; r.odeme = odeme;
   r.pastaYazisi = metin(b.pastaYazisi, 120);
   if (metin(b.tasarimNotu)) r.tasarimNotu = metin(b.tasarimNotu, 600);
-  r.ekIstek = metin(b.ekIstek, 300);
+  r.rezervasyonAdi = r.teslimSekli === "mekan" ? metin(b.rezervasyonAdi, 80) : "";
+  if (r.teslimSekli === "mekan" && !r.rezervasyonAdi) return { ok: false, hata: "Rezervasyon sahibinin adını yazın." };
+  r.alerji = metin(b.alerji, 300);
+  if (!b.boyaUyarisi) return { ok: false, hata: "Gıda boyası uyarısını okuduğunuzu onaylayın." };
+  r.boyaUyarisiOnay = simdiStr();
+  if (!b.kvkk && !r.kvkkOnay) return { ok: false, hata: "Kişisel verilerin işlenmesine onay vermeniz gerekiyor." };
+  if (!r.kvkkOnay) r.kvkkOnay = simdiStr();
   // Fiş onaydan önce yazdırıldıysa atölyedeki kâğıtta saat, iç, adres yok: yeniden yazdırılmalı.
   if (Number(r.baskiSayisi || 0) > 0) {
     r.durum = "Değişti";
@@ -483,7 +567,7 @@ function foto(id) {
 
 function degerMetni(alan, v) {
   if (v === null || v === undefined || v === "") return "—";
-  if (alan === "teslimSekli") return v === "adres" ? "Adrese" : "Şubeden";
+  if (alan === "teslimSekli") return v === "adres" ? "Adrese" : (v === "mekan" ? "Mekâna" : "Şubeden");
   return String(v);
 }
 
@@ -503,7 +587,7 @@ function talepKaydet(kisi, no, surum, alanlar) {
     if (tur === "s") yeni = (yeni === "" || yeni === null) ? null : Number(yeni);
     else yeni = metin(yeni, alan === "adres" || alan === "tasarimNotu" ? 600 : 300);
     if (alan === "telefon") yeni = telefonWa(yeni);
-    if (alan === "teslimSekli" && yeni !== "adres" && yeni !== "sube") return;
+    if (alan === "teslimSekli" && !sekilOku(yeni)) return;
     const eski = r[alan];
     const ayni = tur === "s" ? (eski === null ? null : Number(eski)) === yeni : String(eski || "") === String(yeni || "");
     if (ayni) return;
@@ -516,7 +600,7 @@ function talepKaydet(kisi, no, surum, alanlar) {
   // Teslim şekli değiştiyse adres/şube satırlarını tek satırda topla: "Teslim: Adrese (Sarıyer) → Şubeden (Maslak)".
   if (eskiSekil !== r.teslimSekli) {
     const bagli = ["Teslim", "Alım noktası", "Bölge", "Adres", "Teslimat ücreti"].map(function (x) { return x + ": "; });
-    const yer = function (sekil, alim, bolge) { return sekil === "adres" ? "Adrese (" + (bolge || "—") + ")" : "Şubeden (" + (alim || "—") + ")"; };
+    const yer = function (sekil, alim, bolge) { return adresli(sekil) ? degerMetni("teslimSekli", sekil) + " (" + (bolge || "—") + ")" : "Şubeden (" + (alim || "—") + ")"; };
     const kalan = notlar.filter(function (n) { return !bagli.some(function (b) { return n.indexOf(b) === 0; }); });
     notlar.length = 0;
     notlar.push("Teslim: " + yer(eskiSekil, eskiAlim, eskiBolge) + " → " + yer(r.teslimSekli, r.alimNoktasi, r.bolge));
