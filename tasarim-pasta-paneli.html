@@ -604,7 +604,11 @@ async function fisYazdir(t){
   const fotolar = [];
   for(const id of t.fotolar) fotolar.push(await fotoGetir(id));
   const adres = adresliMi(t.teslimSekli);
-  const cikis = !t.cikisYeri ? "" : t.cikisYeri === "Atölyeden müşteriye" ? "Atölyeden" : "Atölyeden → " + t.cikisYeri;
+  // Şubeden alımda kutuda pastanın gideceği şube yazar; adrese/mekâna teslimde atölyeden çıkar.
+  const subeden = t.teslimSekli === "sube" && t.alimNoktasi;
+  const cikis = subeden ? t.alimNoktasi
+    : (!t.cikisYeri || t.cikisYeri === "Atölyeden müşteriye") ? "Atölyeden" : "Atölyeden → " + t.cikisYeri;
+  const cikisEtiket = subeden ? (t.alimNoktasi === "Atölye" ? "Alım yeri" : "Gidecek şube") : "Çıkış yeri";
   const simdi = new Date().toLocaleString("tr-TR", { day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" });
   const degisti = t.durum === "Değişti" && Number(t.baskiSayisi) > 0;
   const f = t.fiyat ? tl(t.fiyat) : "";
@@ -618,7 +622,7 @@ async function fisYazdir(t){
     })(),
     ust: `<div class="f-ust">
       <div class="f-kutu">${esc(gunAdi(t.teslimTarihi))}<small>${esc(tarihYaz(t.teslimTarihi))}</small></div>
-      <div class="f-kutu">${esc(cikis) || "&nbsp;"}<small>Çıkış yeri</small></div>
+      <div class="f-kutu">${esc(cikis) || "&nbsp;"}<small>${cikisEtiket}</small></div>
       <div class="f-kutu">${esc(t.cikisSaati) || "&nbsp;"}<small>Üretimden çıkış</small></div></div>`,
     teslim: `<div class="f-kutu f-teslim">Teslimat saati: ${esc(t.teslimSaati)} · ${teslimYazi}</div>`,
     foto: `<div>${fotolar[0] ? `<img src="${fotolar[0]}" alt="">` : ""}
