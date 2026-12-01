@@ -478,7 +478,16 @@ function talepGuncelle(yeni){
   if(i >= 0) VERI.talepler[i] = yeni; else VERI.talepler.push(yeni);
 }
 
+// Teslim bilgisi eksikse kaydetme (ör. "Şubeden alım" seçili ama şube boş).
+function teslimEksigi(o){
+  if(o.teslimSekli === "sube" && !o.alimNoktasi) return ["a-alim", "Şubeden alım için alım şubesini seçin."];
+  if(adresliMi(o.teslimSekli) && !o.bolge) return ["a-bolge", "Teslimat ilçesini seçin."];
+  return null;
+}
+
 async function kaydet(sessiz){
+  const eksik = acik && $("a-sekil") ? teslimEksigi(formAlanlari()) : null;
+  if(eksik){ bildir(eksik[1], true); const e = $(eksik[0]); if(e){ e.focus(); e.style.outline = "2px solid var(--err)"; } return false; }
   const d = degisenler();
   if(!Object.keys(d).length){ kirli = false; return true; }
   const t = talepBul(acik);
