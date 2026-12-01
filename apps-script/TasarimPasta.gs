@@ -603,6 +603,9 @@ function talepKaydet(kisi, no, surum, alanlar) {
     r[alan] = yeni;
   });
   if (!degisti) return { ok: true, talep: disTalep(r), degisiklikYok: true };
+  if (r.teslimSekli === "sube" && !r.alimNoktasi) return { ok: false, hata: "Şubeden alım için alım şubesini seçin." };
+  if (adresli(r.teslimSekli) && !r.bolge) return { ok: false, hata: "Teslimat ilçesini seçin." };
+  if (r.teslimSekli !== "mekan") r.rezervasyonAdi = "";   // rezervasyon adı yalnızca mekâna teslimde anlamlı
 
   // Teslim şekli ya da alım noktası değiştiyse ve fatura şubesi elle seçilmediyse kurala göre yeniden belirle.
   if ((eskiSekil !== r.teslimSekli || eskiAlim !== r.alimNoktasi) && !("faturaSubesi" in alanlar)) r.faturaSubesi = faturaKurali(r);
