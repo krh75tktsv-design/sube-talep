@@ -101,28 +101,36 @@ legend{ font-size:13px; font-weight:700; padding:0 6px; }
 }
 /* Fiş: A4'ün üst yarısı sipariş fişi (tüm bilgiler), alt yarısı üretim fişi (müşteri bilgisi yok). Ortadan kesilir. */
 #fis{ width:210mm; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
-#fis .yarim{ height:148.5mm; padding:6mm 9mm 5mm; box-sizing:border-box; overflow:hidden; display:flex; flex-direction:column; gap:2.2mm; }
+#fis .yarim{ height:148.5mm; padding:5mm 9mm 4mm; box-sizing:border-box; overflow:hidden; display:flex; flex-direction:column; gap:1.6mm; }
+/* Kutular sıkışıp üst üste binmesin. */
+#fis .yarim > *{ flex-shrink:0; }
 #fis .yarim + .yarim{ border-top:1px dashed #888; }
 .f-baslik{ display:flex; justify-content:space-between; align-items:baseline; font-size:9pt; font-weight:800; letter-spacing:.08em; color:#333; }
 .f-baslik span:last-child{ font-weight:600; letter-spacing:0; }
-.f-degisti{ border:2.5px solid #000; text-align:center; font-weight:900; font-size:15pt; padding:2px 4px; }
-.f-degisti small{ display:block; font-size:8.5pt; font-weight:600; white-space:pre-line; text-align:left; padding:2px 4px 0; }
+/* DEĞİŞTİ: başlık küçük, neyin değiştiği büyük ve tam okunur */
+.f-degisti{ border:2.5px solid #000; padding:1mm 2.4mm; display:grid; grid-template-columns:auto 1fr; gap:3mm; align-items:start; }
+.f-degisti b{ font-size:8.5pt; font-weight:900; white-space:nowrap; line-height:1.5; }
+.f-degisti span{ font-size:10.5pt; font-weight:700; white-space:pre-line; line-height:1.3; }
 .f-ust{ display:grid; grid-template-columns:1.1fr 1.3fr 1fr; gap:2.2mm; }
 .f-kutu{ border:1.3px solid #333; padding:1.6mm 2.4mm; }
-.f-ust .f-kutu{ text-align:center; font-weight:800; font-size:13pt; display:flex; flex-direction:column; justify-content:center; }
+.f-ust .f-kutu{ text-align:center; font-weight:800; font-size:11pt; line-height:1.2; display:flex; flex-direction:column; justify-content:center; padding:1mm 2mm; }
 .f-ust small,.f-kutu small{ display:block; font-size:7.5pt; font-weight:600; color:#444; }
-.f-teslim{ font-weight:800; font-size:12pt; }
-.f-orta{ display:grid; grid-template-columns:44% 1fr; gap:2.2mm; min-height:0; }
-.f-orta img{ width:100%; max-height:46mm; object-fit:contain; display:block; }
-.f-uretim .f-orta{ grid-template-columns:52% 1fr; flex:1; }
-.f-uretim .f-orta img{ max-height:72mm; }
+.f-teslim{ font-weight:800; font-size:11.5pt; padding:1.2mm 2.4mm; }
+.f-orta{ display:grid; grid-template-columns:40% 1fr; gap:2mm; min-height:0; align-items:start; }
+.f-orta img{ width:100%; max-height:34mm; object-fit:contain; object-position:left top; display:block; }
+.f-uretim .f-orta{ grid-template-columns:52% 1fr; flex:1 1 auto; flex-shrink:1; min-height:0; overflow:hidden; }
+.f-uretim .f-orta img{ max-height:66mm; }
 .f-uretim .f-sag{ display:flex; flex-direction:column; gap:2.2mm; }
-.f-musteri{ text-align:center; font-weight:700; font-size:10.5pt; line-height:1.4; }
-.f-musteri .f-fiyat{ font-size:13pt; margin-top:3px; }
-.f-blok{ min-height:9mm; font-size:10.5pt; white-space:pre-line; }
+.f-musteri{ text-align:center; font-weight:700; font-size:9.5pt; line-height:1.3; padding:1.2mm 2.4mm; }
+.f-musteri .f-fiyat{ font-size:11.5pt; margin-top:1px; }
+.f-musteri .f-fiyat small{ display:inline; font-size:8.5pt; }
+.f-musteri .f-toplam{ font-size:11.5pt; font-weight:900; }
+.f-blok{ min-height:7mm; font-size:10pt; white-space:pre-line; padding:1.2mm 2.4mm; }
 .f-uretim .f-blok{ font-size:12pt; }
-.f-alerji{ border:2.5px solid #000; font-weight:900; font-size:12pt; }
-.f-fatura{ font-size:10.5pt; }
+.f-uretim .f-ust .f-kutu{ font-size:16pt; }
+.f-uretim .f-ust .f-kutu small{ font-size:10pt; }
+.f-alerji{ border:2.5px solid #000; font-weight:900; font-size:10.5pt; padding:1mm 2.4mm; }
+.f-fatura{ font-size:10pt; border:0; padding:0 0.5mm; }
 .f-alt{ display:flex; justify-content:space-between; font-size:8pt; color:#444; margin-top:auto; }
 .f-kucukler{ display:flex; gap:4px; margin-top:4px; } .f-kucukler img{ width:30%; max-height:16mm; object-fit:cover; }
 </style>
@@ -602,7 +610,12 @@ async function fisYazdir(t){
   const f = t.fiyat ? tl(t.fiyat) : "";
   const teslimYazi = adres ? (t.teslimSekli === "mekan" ? "MEKÂNA TESLİM" : "ADRESE TESLİM") : "ŞUBEDEN ALIM: " + esc(t.alimNoktasi).toLocaleUpperCase("tr");
   const ortak = {
-    degisti: degisti ? `<div class="f-degisti">DEĞİŞTİ — ${esc(simdi)}<small>${esc(t.degisiklik || "")}</small></div>` : "",
+    // Sipariş fişindeki DEĞİŞTİ kutusunda tasarımla ilgili satırlar gösterilmez (onlar üretimin işi).
+    degisti: (() => {
+      if(!degisti) return "";
+      const satirlar = String(t.degisiklik || "").split("\n").filter(x => x && !/^(Tasarım değişikliği|Tasarım notu|Pasta yazısı|Alerji)/.test(x));
+      return satirlar.length ? `<div class="f-degisti"><b>DEĞİŞTİ<br>${esc(simdi)}</b><span>${esc(satirlar.join("\n"))}</span></div>` : "";
+    })(),
     ust: `<div class="f-ust">
       <div class="f-kutu">${esc(gunAdi(t.teslimTarihi))}<small>${esc(tarihYaz(t.teslimTarihi))}</small></div>
       <div class="f-kutu">${esc(cikis) || "&nbsp;"}<small>Çıkış yeri</small></div>
@@ -610,7 +623,8 @@ async function fisYazdir(t){
     teslim: `<div class="f-kutu f-teslim">Teslimat saati: ${esc(t.teslimSaati)} · ${teslimYazi}</div>`,
     foto: `<div>${fotolar[0] ? `<img src="${fotolar[0]}" alt="">` : ""}
         ${fotolar.length > 1 ? `<div class="f-kucukler">${fotolar.slice(1).filter(Boolean).map(x => `<img src="${x}" alt="">`).join("")}</div>` : ""}</div>`,
-    pasta: `<div class="f-kutu f-blok"><b>${esc(t.kisiSayisi)} kişilik ${esc(t.icMalzeme)}</b>${t.pastaYazisi ? `\nYazı: "${esc(t.pastaYazisi)}"` : ""}</div>`,
+    // Üç satır: kişi sayısı / içerik / yazı
+    pasta: `<div class="f-kutu f-blok"><b>${esc(t.kisiSayisi)} kişilik</b>\nİçerik: <b>${esc(t.icMalzeme)}</b>\nYazı: ${t.pastaYazisi ? `"${esc(t.pastaYazisi)}"` : "—"}</div>`,
     alerji: alerjiVar(t) ? `<div class="f-kutu f-alerji">⚠ ALERJİ / ÖZEL: ${esc(t.alerji)}</div>` : "",
     tasarim: `<div class="f-kutu f-blok">${esc(t.tasarimNotu)}${t.tasarimDegisikligi ? `\n<b>DEĞİŞİKLİK: ${esc(t.tasarimDegisikligi)}</b>` : ""}${t.ekIstek ? `\nEk: ${esc(t.ekIstek)}` : ""}</div>`,
   };
@@ -620,23 +634,24 @@ async function fisYazdir(t){
     ${ortak.degisti}${ortak.ust}${ortak.teslim}
     <div class="f-orta">${ortak.foto}
       <div class="f-kutu f-musteri">
-        ${adres ? `<div>${esc(t.adres)}</div><div>${esc(t.bolge)}</div>${t.rezervasyonAdi ? `<div>Rezervasyon: ${esc(t.rezervasyonAdi)}</div>` : ""}` : `<div>Şubeden alım: ${esc(t.alimNoktasi)}</div>`}
-        <div>${esc(t.ad)}</div><div>${esc(telGoster(t.telefon))}</div>
-        <div class="f-fiyat">${esc(f)}${adres && t.teslimatUcreti ? `<small>+ teslimat ${esc(tl(t.teslimatUcreti))}</small>` : ""}</div>
+        ${adres ? `<div>${esc(t.adres)} · ${esc(t.bolge)}</div>${t.rezervasyonAdi ? `<div>Rezervasyon: ${esc(t.rezervasyonAdi)}</div>` : ""}` : `<div>Şubeden alım: ${esc(t.alimNoktasi)}</div>`}
+        <div>${esc(t.ad)} · ${esc(telGoster(t.telefon))}</div>
+        <div class="f-fiyat">${esc(f)}${adres && t.teslimatUcreti ? ` <small>+ teslimat ${esc(tl(t.teslimatUcreti))}</small>` : ""}</div>
+        ${adres && t.teslimatUcreti && t.fiyat ? `<div class="f-toplam">Toplam: ${esc(tl(Number(t.fiyat) + Number(t.teslimatUcreti)))}</div>` : ""}
         <small>Ödeme: ${esc(t.odeme)}</small>
       </div>
     </div>
     ${ortak.pasta}${ortak.alerji}${ortak.tasarim}
-    <div class="f-kutu f-fatura"><b>Fatura edilecek şube:</b> ${esc(t.faturaSubesi || faturaKuraliPanel(t))}</div>
     <div class="f-alt"><span>Talep ${esc(t.no)}</span><span>Yazdırıldı: ${esc(simdi)} · ${esc(oturum.ad)}</span></div>
   </div>`;
   // Alt yarı: üretim fişi (müşteri adı, telefon, adres, fiyat, ödeme yok)
   const uretim = `<div class="yarim f-uretim">
     <div class="f-baslik"><span>ÜRETİM</span><span>Talep ${esc(t.no)}</span></div>
-    ${ortak.degisti}${ortak.ust}${ortak.teslim}
+    ${ortak.ust}${ortak.teslim}
     <div class="f-orta">${ortak.foto}
       <div class="f-sag">${ortak.pasta}${ortak.alerji}${ortak.tasarim}</div>
     </div>
+    <div class="f-kutu f-fatura"><b>Fatura edilecek şube:</b> ${esc(t.faturaSubesi || faturaKuraliPanel(t))}</div>
     <div class="f-alt"><span>Talep ${esc(t.no)}</span><span>Yazdırıldı: ${esc(simdi)}</span></div>
   </div>`;
   $("fis").innerHTML = siparis + uretim;

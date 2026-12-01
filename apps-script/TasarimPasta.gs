@@ -598,7 +598,8 @@ function talepKaydet(kisi, no, surum, alanlar) {
     const ayni = tur === "s" ? (eski === null ? null : Number(eski)) === yeni : String(eski || "") === String(yeni || "");
     if (ayni) return;
     degisti = true;
-    if (FIS_ALANLARI[alan]) notlar.push(FIS_ALANLARI[alan] + ": " + degerMetni(alan, eski) + " → " + degerMetni(alan, yeni));
+    // Fatura şubesi atölyedeki kâğıdı etkilemez; değişmesi siparişi "Değişti" yapmaz.
+    if (FIS_ALANLARI[alan] && alan !== "faturaSubesi") notlar.push(FIS_ALANLARI[alan] + ": " + degerMetni(alan, eski) + " → " + degerMetni(alan, yeni));
     r[alan] = yeni;
   });
   if (!degisti) return { ok: true, talep: disTalep(r), degisiklikYok: true };
