@@ -23,6 +23,9 @@ const ODEMELER = { adres: ["IBAN havale", "Kredi kartı linki"], mekan: ["IBAN h
 const TESLIM_SEKILLERI = ["sube", "adres", "mekan"];
 function adresli(sekil) { return sekil === "adres" || sekil === "mekan"; }
 function sekilOku(v) { return TESLIM_SEKILLERI.indexOf(v) >= 0 ? v : ""; }
+// Fatura kuralı: şubeden alımda alınan şubeye; adrese ve mekâna teslimde Nişantaşı'na fatura edilir.
+const FATURA_ADRESE_TESLIM = "Nişantaşı";
+function faturaKurali(r) { return r.teslimSekli === "sube" ? (r.alimNoktasi || "") : FATURA_ADRESE_TESLIM; }
 const DURUMLAR = ["Yeni", "Fiyat verildi", "Onaylandı", "Yazdırıldı", "Değişti", "Teslim edildi", "Ödendi", "İptal"];
 const EN_COK_FOTO = 3;
 const SAATLIK_TALEP = 5;            // aynı telefondan saatte en çok talep
@@ -35,7 +38,7 @@ const TZ = "Europe/Istanbul";
 const FIS_ALANLARI = {
   teslimTarihi: "Teslim tarihi", teslimSaati: "Teslim saati", kisiSayisi: "Kişi sayısı", icMalzeme: "İç",
   teslimSekli: "Teslim", alimNoktasi: "Alım noktası", bolge: "Bölge", adres: "Adres", ad: "Ad", telefon: "Telefon",
-  pastaYazisi: "Pasta yazısı", tasarimNotu: "Tasarım notu", ekIstek: "Ek istek", rezervasyonAdi: "Rezervasyon adı", alerji: "Alerji / özel beslenme", fiyat: "Fiyat",
+  pastaYazisi: "Pasta yazısı", tasarimNotu: "Tasarım notu", ekIstek: "Ek istek", rezervasyonAdi: "Rezervasyon adı", alerji: "Alerji / özel beslenme", faturaSubesi: "Fatura şubesi", fiyat: "Fiyat",
   teslimatUcreti: "Teslimat ücreti", odeme: "Ödeme", cikisSaati: "Çıkış saati", cikisYeri: "Çıkış yeri",
   tasarimDegisikligi: "Tasarım değişikliği",
 };
@@ -58,6 +61,7 @@ const SEKMELER = {
     ["RezervasyonAdi", "rezervasyonAdi", "m"],                         // mekâna (restoran, kafe) teslimde rezervasyon sahibi
     ["Alerji", "alerji", "m"],                                         // alerji / glütensiz vb. özel beslenme notu
     ["BoyaUyarisiOnay", "boyaUyarisiOnay", "m"],                       // müşteri gıda boyası uyarısını okuduğunu onayladı (zaman)
+    ["FaturaSubesi", "faturaSubesi", "m"],                             // ekip seçer; sipariş fişine basılır
   ],
   Kisiler: [["Ad", "ad", "m"], ["PIN", "pin", "m"], ["Aktif", "aktif", "b"]],
   Ayarlar: [["Anahtar", "anahtar", "m"], ["Deger", "deger", "m"], ["Aciklama", "aciklama", "m"]],
@@ -340,6 +344,7 @@ function talepGonder(t) {
     rezervasyonAdi: teslimSekli === "mekan" ? metin(t.rezervasyonAdi, 80) : "", alerji: metin(t.alerji, 300), boyaUyarisiOnay: simdi,
     fotolar: idler.join(","), baskiSayisi: 0, sonDegisiklik: simdi, sonIslemYapan: "Müşteri (form)",
     kvkkOnay: simdi, onayZamani: simdi, anahtar: yeniAnahtar(),
+    faturaSubesi: faturaKurali({ teslimSekli: teslimSekli, alimNoktasi: alimNoktasi }),
   });
   cache.put(sayacAnahtar, String(sayac + 1), 3600);
   const sonuc = { ok: true, no: no };
@@ -392,6 +397,7 @@ function talepOlustur(kisi, t) {
     kisiSayisi: kisiSayisi, teslimSekli: teslimSekli, alimNoktasi: alimNoktasi, bolge: bolge, teslimatUcreti: teslimatUcreti,
     fiyat: fiyat, tasarimNotu: metin(t.tasarimNotu, 600), ekipNotu: metin(t.ekipNotu, 300), fotolar: idler.join(","),
     baskiSayisi: 0, sonDegisiklik: simdi, sonIslemYapan: kisi.ad, anahtar: yeniAnahtar(),
+    faturaSubesi: faturaKurali({ teslimSekli: teslimSekli, alimNoktasi: alimNoktasi }),
   };
   satirYaz("Talepler", null, r);
   return { ok: true, talep: disTalep(bul(no)) };
@@ -548,7 +554,7 @@ function veriPaketi(kisi) {
   const talepler = satirlar.map(disTalep);
   return {
     ok: true, kisi: { ad: kisi.ad }, bugun: bugunStr(), simdi: simdiStr(), talepler: talepler,
-    durumlar: DURUMLAR, alimNoktalari: ALIM_NOKTALARI, cikisYerleri: CIKIS_YERLERI, odemeler: ODEMELER,
+    durumlar: DURUMLAR, alimNoktalari: ALIM_NOKTALARI, faturaSubeleri: ALIM_NOKTALARI, cikisYerleri: CIKIS_YERLERI, odemeler: ODEMELER,
     icMalzemeler: icMalzemeler(), teslimatlar: teslimatlar(), fisAlanlari: FIS_ALANLARI,
     ayar: { iban: ay.iban || "", hesapAdi: ay.hesapAdi || "" },
   };
@@ -596,6 +602,9 @@ function talepKaydet(kisi, no, surum, alanlar) {
     r[alan] = yeni;
   });
   if (!degisti) return { ok: true, talep: disTalep(r), degisiklikYok: true };
+
+  // Teslim şekli ya da alım noktası değiştiyse ve fatura şubesi elle seçilmediyse kurala göre yeniden belirle.
+  if ((eskiSekil !== r.teslimSekli || eskiAlim !== r.alimNoktasi) && !("faturaSubesi" in alanlar)) r.faturaSubesi = faturaKurali(r);
 
   // Teslim şekli değiştiyse adres/şube satırlarını tek satırda topla: "Teslim: Adrese (Sarıyer) → Şubeden (Maslak)".
   if (eskiSekil !== r.teslimSekli) {

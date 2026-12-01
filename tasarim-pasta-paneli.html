@@ -94,26 +94,37 @@ legend{ font-size:13px; font-weight:700; padding:0 6px; }
 /* fiş (yazdırma) */
 #fis{ display:none; }
 @media print{
-  @page{ size:A5 portrait; margin:8mm; }
-  body{ background:#fff; color:#000; padding:0; font-size:12pt; }
+  @page{ size:A4 portrait; margin:0; }
+  body{ background:#fff; color:#000; padding:0; margin:0; font-size:11pt; }
   body > *:not(#fis){ display:none !important; }
   #fis{ display:block; color:#000; }
 }
-.f-degisti{ border:3px solid #000; text-align:center; font-weight:900; font-size:20pt; padding:4px; margin-bottom:6px; }
-.f-degisti small{ display:block; font-size:10pt; font-weight:600; white-space:pre-line; text-align:left; padding:4px 6px 0; }
-.f-ust{ display:grid; grid-template-columns:1.1fr 1.3fr 1fr; gap:6px; margin-bottom:6px; }
-.f-kutu{ border:1.5px solid #333; padding:6px 8px; }
-.f-ust .f-kutu{ text-align:center; font-weight:800; font-size:15pt; display:flex; flex-direction:column; justify-content:center; }
-.f-ust small,.f-kutu small{ display:block; font-size:8.5pt; font-weight:600; color:#444; }
-.f-orta{ display:grid; grid-template-columns:44% 1fr; gap:6px; margin-bottom:6px; }
-.f-orta img{ width:100%; max-height:62mm; object-fit:contain; display:block; }
-.f-musteri{ text-align:center; font-weight:700; font-size:12pt; line-height:1.5; }
-.f-musteri .f-fiyat{ font-size:15pt; margin-top:6px; }
-.f-teslim{ font-weight:800; font-size:14pt; margin-bottom:6px; }
-.f-blok{ margin-bottom:6px; min-height:12mm; font-size:12pt; white-space:pre-line; }
-.f-alerji{ border:3px solid #000; font-weight:900; font-size:14pt; margin-bottom:6px; }
-.f-alt{ display:flex; justify-content:space-between; font-size:9pt; color:#444; margin-top:4px; }
-.f-kucukler{ display:flex; gap:4px; margin-top:4px; } .f-kucukler img{ width:30%; max-height:22mm; object-fit:cover; }
+/* Fiş: A4'ün üst yarısı sipariş fişi (tüm bilgiler), alt yarısı üretim fişi (müşteri bilgisi yok). Ortadan kesilir. */
+#fis{ width:210mm; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+#fis .yarim{ height:148.5mm; padding:6mm 9mm 5mm; box-sizing:border-box; overflow:hidden; display:flex; flex-direction:column; gap:2.2mm; }
+#fis .yarim + .yarim{ border-top:1px dashed #888; }
+.f-baslik{ display:flex; justify-content:space-between; align-items:baseline; font-size:9pt; font-weight:800; letter-spacing:.08em; color:#333; }
+.f-baslik span:last-child{ font-weight:600; letter-spacing:0; }
+.f-degisti{ border:2.5px solid #000; text-align:center; font-weight:900; font-size:15pt; padding:2px 4px; }
+.f-degisti small{ display:block; font-size:8.5pt; font-weight:600; white-space:pre-line; text-align:left; padding:2px 4px 0; }
+.f-ust{ display:grid; grid-template-columns:1.1fr 1.3fr 1fr; gap:2.2mm; }
+.f-kutu{ border:1.3px solid #333; padding:1.6mm 2.4mm; }
+.f-ust .f-kutu{ text-align:center; font-weight:800; font-size:13pt; display:flex; flex-direction:column; justify-content:center; }
+.f-ust small,.f-kutu small{ display:block; font-size:7.5pt; font-weight:600; color:#444; }
+.f-teslim{ font-weight:800; font-size:12pt; }
+.f-orta{ display:grid; grid-template-columns:44% 1fr; gap:2.2mm; min-height:0; }
+.f-orta img{ width:100%; max-height:46mm; object-fit:contain; display:block; }
+.f-uretim .f-orta{ grid-template-columns:52% 1fr; flex:1; }
+.f-uretim .f-orta img{ max-height:72mm; }
+.f-uretim .f-sag{ display:flex; flex-direction:column; gap:2.2mm; }
+.f-musteri{ text-align:center; font-weight:700; font-size:10.5pt; line-height:1.4; }
+.f-musteri .f-fiyat{ font-size:13pt; margin-top:3px; }
+.f-blok{ min-height:9mm; font-size:10.5pt; white-space:pre-line; }
+.f-uretim .f-blok{ font-size:12pt; }
+.f-alerji{ border:2.5px solid #000; font-weight:900; font-size:12pt; }
+.f-fatura{ font-size:10.5pt; }
+.f-alt{ display:flex; justify-content:space-between; font-size:8pt; color:#444; margin-top:auto; }
+.f-kucukler{ display:flex; gap:4px; margin-top:4px; } .f-kucukler img{ width:30%; max-height:16mm; object-fit:cover; }
 </style>
 </head>
 <body>
@@ -236,6 +247,8 @@ function aktifMi(t){
 const kimlik = t => t.ad || telGoster(t.telefon);
 // Teslim şekli: sube (şubeden alım), adres (adrese teslim), mekan (mekâna teslim; rezervasyon sahibi)
 const adresliMi = s => s === "adres" || s === "mekan";
+// Fatura kuralı (sunucudakiyle aynı): şubeden alımda alınan şube, adrese/mekâna teslimde Nişantaşı.
+const faturaKuraliPanel = t => t.teslimSekli === "sube" ? (t.alimNoktasi || "") : "Nişantaşı";
 const SEKIL_AD = { sube: "Şubeden alım", adres: "Adrese teslim", mekan: "Mekâna teslim" };
 const sekilSecenek = secili => Object.keys(SEKIL_AD).map(k => `<option value="${k}"${k === secili ? " selected" : ""}>${SEKIL_AD[k]}</option>`).join("");
 
@@ -274,7 +287,7 @@ function listeCiz(){
       ${ilk && FOTO[ilk] ? `<img class="kucuk-foto" src="${FOTO[ilk]}" alt="">` : `<div class="kucuk-foto" data-foto="${esc(ilk || "")}"></div>`}
       <div><div class="ust">${t.teslimSaati ? esc(t.teslimSaati) + " · " : ""}${esc(kimlik(t))}</div>
         <div class="alt">${esc(t.no)} · ${esc(t.kisiSayisi)} kişilik ${esc(t.icMalzeme)} · ${esc(nerede)}</div></div>
-      <div class="sag">${t.alerji ? '<span class="rozet r-Değişti" title="Alerji / özel beslenme">⚠ Alerji</span> ' : ""}${!t.fiyat && KAPALI.indexOf(t.durum) < 0 ? '<span class="rozet r-Değişti">Fiyat yok</span> ' : ""}<span class="rozet ${rozetSinif(t.durum)}">${esc(t.durum)}</span>
+      <div class="sag">${alerjiVar(t) ? '<span class="rozet r-Değişti" title="Alerji / özel beslenme">⚠ Alerji</span> ' : ""}${!t.fiyat && KAPALI.indexOf(t.durum) < 0 ? '<span class="rozet r-Değişti">Fiyat yok</span> ' : ""}<span class="rozet ${rozetSinif(t.durum)}">${esc(t.durum)}</span>
         <div class="fiyat">${t.fiyat ? tl(t.fiyat) : ""}</div></div>
     </div>`;
   });
@@ -302,7 +315,7 @@ async function fotoGetir(id){
 const ALAN = {   // form alanı id → talep alanı
   "a-ad":"ad", "a-tel":"telefon", "a-tarih":"teslimTarihi", "a-saat":"teslimSaati", "a-kisi":"kisiSayisi", "a-ic":"icMalzeme",
   "a-sekil":"teslimSekli", "a-alim":"alimNoktasi", "a-bolge":"bolge", "a-adres":"adres", "a-ucret":"teslimatUcreti", "a-odeme":"odeme",
-  "a-yazi":"pastaYazisi", "a-not":"tasarimNotu", "a-ek":"ekIstek", "a-rez":"rezervasyonAdi", "a-alerji":"alerji", "a-fiyat":"fiyat", "a-cikis-saat":"cikisSaati", "a-cikis-yer":"cikisYeri",
+  "a-yazi":"pastaYazisi", "a-not":"tasarimNotu", "a-ek":"ekIstek", "a-rez":"rezervasyonAdi", "a-alerji":"alerji", "a-fatura":"faturaSubesi", "a-fiyat":"fiyat", "a-cikis-saat":"cikisSaati", "a-cikis-yer":"cikisYeri",
   "a-degisiklik":"tasarimDegisikligi", "a-ekip":"ekipNotu",
 };
 const SAYI_ALAN = ["kisiSayisi", "teslimatUcreti", "fiyat"];
@@ -323,7 +336,7 @@ async function ac(no){
   $("ayrinti").innerHTML = `
     <div class="ayrinti-ust"><h2>${esc(t.no)} · ${esc(kimlik(t))}</h2><span class="rozet ${rozetSinif(t.durum)}">${esc(t.durum)}</span></div>
     <div id="a-bakan"></div>
-    ${t.alerji ? `<div class="uyari kirmizi">⚠ Alerji / özel beslenme: ${esc(t.alerji)}</div>` : ""}
+    ${alerjiVar(t) ? `<div class="uyari kirmizi">⚠ Alerji / özel beslenme: ${esc(t.alerji)}</div>` : ""}
     ${!t.fiyat && KAPALI.indexOf(t.durum) < 0 ? `<div class="uyari kirmizi">Fiyat yazılmamış. WhatsApp'ta konuştuğunuz fiyatı "Pasta fiyatı" kutusuna yazıp Kaydet'e basın.</div>` : ""}
     ${t.onayZamani ? `<div class="uyari" style="background:var(--ok-soft);color:var(--ok);">Müşteri onay sayfasından onayladı (${esc(t.onayZamani.slice(0,16))}).</div>` : (t.durum === "Fiyat verildi" ? `<div class="ipucu" style="margin-bottom:10px;">Müşterinin onay bağlantısından onaylaması bekleniyor. WhatsApp'tan onaylarsa "Müşteri onayladı"ya basın.</div>` : "")}
     ${t.durum === "Değişti" && t.degisiklik ? `<div class="uyari kirmizi">Son baskıdan sonra değişti — yeniden yazdırın:\n${esc(t.degisiklik)}</div>` : ""}
@@ -335,6 +348,7 @@ async function ac(no){
         <div class="satir"><label for="a-cikis-saat">Üretimden çıkış saati</label><select id="a-cikis-saat">${saatler(t.cikisSaati)}</select></div>
         <div class="satir"><label for="a-cikis-yer">Çıkış yeri</label><select id="a-cikis-yer">${secenek(VERI.cikisYerleri, t.cikisYeri, "—")}</select></div>
       </div>
+      <div class="satir" style="max-width:320px;"><label for="a-fatura">Fatura edilecek şube</label><select id="a-fatura">${secenek(VERI.faturaSubeleri || VERI.alimNoktalari, t.faturaSubesi || faturaKuraliPanel(t), "—")}</select></div>
       <div class="iki">
         <div class="satir"><label for="a-degisiklik">Tasarım değişikliği (ör. "Gemi yok")</label><textarea id="a-degisiklik">${esc(t.tasarimDegisikligi)}</textarea></div>
         <div class="satir"><label for="a-ekip">Ekip notu (fişe basılmaz)</label><textarea id="a-ekip">${esc(t.ekipNotu)}</textarea></div>
@@ -575,6 +589,9 @@ function yenidenCiz(){
 
 // ————————————————————— fiş
 
+// "Yok", "-" gibi yazılan alerji notları boş sayılır.
+const alerjiVar = t => !!t.alerji && !/^(yok|yoktur|hayır|hayir|yok\.|-|—|–|0)$/i.test(String(t.alerji).trim());
+
 async function fisYazdir(t){
   const fotolar = [];
   for(const id of t.fotolar) fotolar.push(await fotoGetir(id));
@@ -583,17 +600,25 @@ async function fisYazdir(t){
   const simdi = new Date().toLocaleString("tr-TR", { day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" });
   const degisti = t.durum === "Değişti" && Number(t.baskiSayisi) > 0;
   const f = t.fiyat ? tl(t.fiyat) : "";
-  $("fis").innerHTML = `
-    ${degisti ? `<div class="f-degisti">DEĞİŞTİ — ${esc(simdi)}<small>${esc(t.degisiklik || "")}</small></div>` : ""}
-    <div class="f-ust">
+  const teslimYazi = adres ? (t.teslimSekli === "mekan" ? "MEKÂNA TESLİM" : "ADRESE TESLİM") : "ŞUBEDEN ALIM: " + esc(t.alimNoktasi).toLocaleUpperCase("tr");
+  const ortak = {
+    degisti: degisti ? `<div class="f-degisti">DEĞİŞTİ — ${esc(simdi)}<small>${esc(t.degisiklik || "")}</small></div>` : "",
+    ust: `<div class="f-ust">
       <div class="f-kutu">${esc(gunAdi(t.teslimTarihi))}<small>${esc(tarihYaz(t.teslimTarihi))}</small></div>
       <div class="f-kutu">${esc(cikis) || "&nbsp;"}<small>Çıkış yeri</small></div>
-      <div class="f-kutu">${esc(t.cikisSaati) || "&nbsp;"}<small>Üretimden çıkış</small></div>
-    </div>
-    <div class="f-kutu f-teslim">Teslimat saati: ${esc(t.teslimSaati)} · ${adres ? (t.teslimSekli === "mekan" ? "MEKÂNA TESLİM" : "ADRESE TESLİM") : "ŞUBEDEN ALIM: " + esc(t.alimNoktasi).toLocaleUpperCase("tr")}</div>
-    <div class="f-orta">
-      <div>${fotolar[0] ? `<img src="${fotolar[0]}" alt="">` : ""}
-        ${fotolar.length > 1 ? `<div class="f-kucukler">${fotolar.slice(1).filter(Boolean).map(x => `<img src="${x}" alt="">`).join("")}</div>` : ""}</div>
+      <div class="f-kutu">${esc(t.cikisSaati) || "&nbsp;"}<small>Üretimden çıkış</small></div></div>`,
+    teslim: `<div class="f-kutu f-teslim">Teslimat saati: ${esc(t.teslimSaati)} · ${teslimYazi}</div>`,
+    foto: `<div>${fotolar[0] ? `<img src="${fotolar[0]}" alt="">` : ""}
+        ${fotolar.length > 1 ? `<div class="f-kucukler">${fotolar.slice(1).filter(Boolean).map(x => `<img src="${x}" alt="">`).join("")}</div>` : ""}</div>`,
+    pasta: `<div class="f-kutu f-blok"><b>${esc(t.kisiSayisi)} kişilik ${esc(t.icMalzeme)}</b>${t.pastaYazisi ? `\nYazı: "${esc(t.pastaYazisi)}"` : ""}</div>`,
+    alerji: alerjiVar(t) ? `<div class="f-kutu f-alerji">⚠ ALERJİ / ÖZEL: ${esc(t.alerji)}</div>` : "",
+    tasarim: `<div class="f-kutu f-blok">${esc(t.tasarimNotu)}${t.tasarimDegisikligi ? `\n<b>DEĞİŞİKLİK: ${esc(t.tasarimDegisikligi)}</b>` : ""}${t.ekIstek ? `\nEk: ${esc(t.ekIstek)}` : ""}</div>`,
+  };
+  // Üst yarı: sipariş fişi (teslim / şube için, tüm bilgiler)
+  const siparis = `<div class="yarim">
+    <div class="f-baslik"><span>SİPARİŞ FİŞİ</span><span>Talep ${esc(t.no)}</span></div>
+    ${ortak.degisti}${ortak.ust}${ortak.teslim}
+    <div class="f-orta">${ortak.foto}
       <div class="f-kutu f-musteri">
         ${adres ? `<div>${esc(t.adres)}</div><div>${esc(t.bolge)}</div>${t.rezervasyonAdi ? `<div>Rezervasyon: ${esc(t.rezervasyonAdi)}</div>` : ""}` : `<div>Şubeden alım: ${esc(t.alimNoktasi)}</div>`}
         <div>${esc(t.ad)}</div><div>${esc(telGoster(t.telefon))}</div>
@@ -601,11 +626,20 @@ async function fisYazdir(t){
         <small>Ödeme: ${esc(t.odeme)}</small>
       </div>
     </div>
-    <div class="f-kutu f-blok"><b>${esc(t.kisiSayisi)} kişilik ${esc(t.icMalzeme)}</b>${t.pastaYazisi ? `\nYazı: "${esc(t.pastaYazisi)}"` : ""}</div>
-    ${t.alerji ? `<div class="f-kutu f-alerji">⚠ ALERJİ / ÖZEL: ${esc(t.alerji)}</div>` : ""}
-    <div class="f-kutu f-blok">${esc(t.tasarimNotu)}${t.tasarimDegisikligi ? `\n<b>DEĞİŞİKLİK: ${esc(t.tasarimDegisikligi)}</b>` : ""}</div>
-    <div class="f-kutu f-blok">${esc(t.ekIstek)}</div>
-    <div class="f-alt"><span>Talep ${esc(t.no)}</span><span>Yazdırıldı: ${esc(simdi)} · ${esc(oturum.ad)}</span></div>`;
+    ${ortak.pasta}${ortak.alerji}${ortak.tasarim}
+    <div class="f-kutu f-fatura"><b>Fatura edilecek şube:</b> ${esc(t.faturaSubesi || faturaKuraliPanel(t))}</div>
+    <div class="f-alt"><span>Talep ${esc(t.no)}</span><span>Yazdırıldı: ${esc(simdi)} · ${esc(oturum.ad)}</span></div>
+  </div>`;
+  // Alt yarı: üretim fişi (müşteri adı, telefon, adres, fiyat, ödeme yok)
+  const uretim = `<div class="yarim f-uretim">
+    <div class="f-baslik"><span>ÜRETİM</span><span>Talep ${esc(t.no)}</span></div>
+    ${ortak.degisti}${ortak.ust}${ortak.teslim}
+    <div class="f-orta">${ortak.foto}
+      <div class="f-sag">${ortak.pasta}${ortak.alerji}${ortak.tasarim}</div>
+    </div>
+    <div class="f-alt"><span>Talep ${esc(t.no)}</span><span>Yazdırıldı: ${esc(simdi)}</span></div>
+  </div>`;
+  $("fis").innerHTML = siparis + uretim;
   await Promise.all(Array.from($("fis").querySelectorAll("img")).map(img => img.complete ? null : new Promise(r => { img.onload = img.onerror = r; })));
   window.print();
 }
@@ -753,6 +787,7 @@ $("perde").addEventListener("input", e => {
   if(!e.target.id || !ALAN[e.target.id]) return;
   kirli = true;
   if(e.target.id === "a-sekil") sekilGoster();
+  if(e.target.id === "a-sekil" || e.target.id === "a-alim") $("a-fatura").value = faturaKuraliPanel({ teslimSekli: $("a-sekil").value, alimNoktasi: $("a-alim").value });
   if(e.target.id === "a-bolge"){ const b = VERI.teslimatlar.find(x => x.bolge === e.target.value); if(b) $("a-ucret").value = b.ucret; }
   toplamGoster();
 });
