@@ -669,7 +669,36 @@ async function fisYazdir(t){
   </div>`;
   $("fis").innerHTML = siparis + uretim;
   await Promise.all(Array.from($("fis").querySelectorAll("img")).map(img => img.complete ? null : new Promise(r => { img.onload = img.onerror = r; })));
+  fotografiBuyut();
   window.print();
+}
+
+// Her yarımda boş kalan alanı ölçüp ana fotoğrafı o kadar büyütür (kısa siparişlerde alt kısım boş kalmasın).
+function fotografiBuyut(){
+  const fis = $("fis"), eski = fis.getAttribute("style") || "";
+  fis.style.cssText = "display:block;position:absolute;left:-10000px;top:0;visibility:hidden;";   // ölçmek için görünmez göster
+  const MM = 96 / 25.4;
+  fis.querySelectorAll(".yarim").forEach(y => {
+    const img = y.querySelector(".f-orta > div > img");
+    if(!img) return;
+    const orta = y.querySelector(".f-orta"), alt = y.querySelector(".f-alt"), uretim = y.classList.contains("f-uretim");
+    if(uretim){
+      // Üretimde fotoğraf alanı zaten boşluğu dolduruyor: fotoğrafı o alanın tamamına yay.
+      img.style.maxHeight = Math.min(orta.clientHeight - 1, 110 * MM) + "px";
+      return;
+    }
+    alt.style.marginTop = "0";
+    const bos = y.getBoundingClientRect().bottom - parseFloat(getComputedStyle(y).paddingBottom) - alt.getBoundingClientRect().bottom - 2;
+    alt.style.marginTop = "";
+    if(bos <= 2 * MM) return;
+    const hedef = Math.min(img.getBoundingClientRect().height + bos, 95 * MM);
+    const oran = img.naturalWidth ? img.naturalHeight / img.naturalWidth : 1;
+    // Yatay fotoğraf genişlikten dolayı büyüyemiyorsa sütunu genişlet (müşteri kutusuna en az 75 mm bırak).
+    const enGenis = orta.clientWidth - 75 * MM, gereken = hedef / oran;
+    if(gereken > img.parentElement.clientWidth) orta.style.gridTemplateColumns = Math.min(gereken, enGenis) + "px 1fr";
+    img.style.maxHeight = hedef + "px";
+  });
+  fis.setAttribute("style", eski);
 }
 
 // ————————————————————— yeni talep (1. adım ekipte: fiyat WhatsApp'ta konuşuldu, müşteri kabul etti)
