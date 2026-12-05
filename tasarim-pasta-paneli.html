@@ -127,6 +127,9 @@ legend{ font-size:13px; font-weight:700; padding:0 6px; }
 .f-musteri .f-toplam{ font-size:11.5pt; font-weight:900; }
 .f-blok{ min-height:7mm; font-size:10pt; white-space:pre-line; padding:1.2mm 2.4mm; }
 .f-uretim .f-blok{ font-size:12pt; line-height:1.6; padding:2mm 2.6mm; }
+/* Üretim fişinde kişi sayısı ve içerik daha büyük (sipariş fişi aynı kalır) */
+.f-uretim .f-pasta .f-kisi{ font-size:17pt; line-height:1.35; }
+.f-uretim .f-pasta .f-icerik{ font-size:14pt; line-height:1.45; }
 .f-uretim .f-ust .f-kutu{ font-size:16pt; }
 .f-uretim .f-ust .f-kutu small{ font-size:10pt; }
 .f-alerji{ border:2.5px solid #000; font-weight:900; font-size:10.5pt; padding:1mm 2.4mm; }
@@ -637,7 +640,7 @@ async function fisYazdir(t){
     foto: `<div>${fotolar[0] ? `<img src="${fotolar[0]}" alt="">` : ""}
         ${fotolar.length > 1 ? `<div class="f-kucukler">${fotolar.slice(1).filter(Boolean).map(x => `<img src="${x}" alt="">`).join("")}</div>` : ""}</div>`,
     // Üç satır: kişi sayısı / içerik / yazı
-    pasta: `<div class="f-kutu f-blok"><b>${esc(t.kisiSayisi)} kişilik</b>\nİçerik: <b>${esc(t.icMalzeme)}</b>\nYazı: ${t.pastaYazisi ? `"${esc(t.pastaYazisi)}"` : "—"}</div>`,
+    pasta: `<div class="f-kutu f-blok f-pasta"><b class="f-kisi">${esc(t.kisiSayisi)} kişilik</b>\n<span class="f-icerik">İçerik: <b>${esc(t.icMalzeme)}</b></span>\nYazı: ${t.pastaYazisi ? `"${esc(t.pastaYazisi)}"` : "—"}</div>`,
     alerji: alerjiVar(t) ? `<div class="f-kutu f-alerji">⚠ ALERJİ / ÖZEL: ${esc(t.alerji)}</div>` : "",
     tasarim: `<div class="f-kutu f-blok">${esc(t.tasarimNotu)}${t.tasarimDegisikligi ? `\n<b>DEĞİŞİKLİK: ${esc(t.tasarimDegisikligi)}</b>` : ""}${t.ekIstek ? `\nEk: ${esc(t.ekIstek)}` : ""}</div>`,
   };
@@ -662,7 +665,7 @@ async function fisYazdir(t){
     <div class="f-baslik"><span>ÜRETİM</span><span>Talep ${esc(t.no)}</span></div>
     ${ortak.ust}${ortak.teslim}
     <div class="f-orta">${ortak.foto}
-      <div class="f-sag">${ortak.pasta}${ortak.alerji}${ortak.tasarim}</div>
+      <div class="f-sag">${ortak.pasta}${ortak.alerji}</div>   <!-- tasarım notu kutusu üretim fişinde yok (kullanıcı isteği) -->
     </div>
     <div class="f-kutu f-fatura"><b>Fatura edilecek şube:</b> ${esc(t.faturaSubesi || faturaKuraliPanel(t))}</div>
     <div class="f-alt"><span>Talep ${esc(t.no)}</span><span>Yazdırıldı: ${esc(simdi)}</span></div>
