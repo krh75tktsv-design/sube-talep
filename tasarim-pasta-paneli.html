@@ -101,7 +101,7 @@ legend{ font-size:13px; font-weight:700; padding:0 6px; }
 }
 /* Fiş: A4'ün üst yarısı sipariş fişi (tüm bilgiler), alt yarısı üretim fişi (müşteri bilgisi yok). Ortadan kesilir. */
 #fis{ width:210mm; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
-#fis .yarim{ height:148.5mm; padding:5mm 9mm 4mm; box-sizing:border-box; overflow:hidden; display:flex; flex-direction:column; gap:1.6mm; }
+#fis .yarim{ height:148.5mm; padding:5mm 9mm 4mm; box-sizing:border-box; overflow:hidden; display:flex; flex-direction:column; gap:1.2mm; }
 /* Kutular sıkışıp üst üste binmesin. */
 #fis .yarim > *{ flex-shrink:0; }
 #fis .yarim + .yarim{ border-top:1px dashed #888; }
@@ -121,10 +121,13 @@ legend{ font-size:13px; font-weight:700; padding:0 6px; }
 .f-uretim .f-orta{ grid-template-columns:52% 1fr; flex:1 1 auto; flex-shrink:1; min-height:0; overflow:hidden; }
 .f-uretim .f-orta img{ max-height:66mm; }
 .f-uretim .f-sag{ display:flex; flex-direction:column; gap:2.2mm; }
-.f-musteri{ text-align:center; font-weight:700; font-size:9.5pt; line-height:1.5; padding:1.4mm 2.4mm; }
-.f-musteri .f-fiyat{ font-size:11.5pt; margin-top:1px; }
+/* Müşteri kutusu punto: bilgiler 12, fiyat 8,5, teslimat 8,5, toplam 12, ödeme 11 (kullanıcı ayarı) */
+.f-musteri{ text-align:center; font-weight:700; font-size:12pt; line-height:1.3; padding:1.4mm 2.4mm; }
+.f-musteri .f-fiyat{ font-size:8.5pt; margin-top:1px; }
 .f-musteri .f-fiyat small{ display:inline; font-size:8.5pt; }
-.f-musteri .f-toplam{ font-size:11.5pt; font-weight:900; }
+.f-musteri .f-toplam{ font-size:12pt; font-weight:900; }
+.f-blok.f-tasarim{ font-size:13pt; line-height:1.4; }   /* tasarım notu kutusu 13 punto (kullanıcı ayarı) */
+.f-musteri .f-odeme{ font-size:11pt; font-weight:600; color:#222; }
 .f-blok{ min-height:7mm; font-size:10pt; white-space:pre-line; padding:1.2mm 2.4mm; }
 .f-uretim .f-blok{ font-size:12pt; line-height:1.6; padding:2mm 2.6mm; }
 /* Üretim fişinde kişi sayısı ve içerik daha büyük (sipariş fişi aynı kalır) */
@@ -642,7 +645,7 @@ async function fisYazdir(t){
     // Üç satır: kişi sayısı / içerik / yazı
     pasta: `<div class="f-kutu f-blok f-pasta"><b class="f-kisi">${esc(t.kisiSayisi)} kişilik</b>\n<span class="f-icerik">İçerik: <b>${esc(t.icMalzeme)}</b></span>\nYazı: ${t.pastaYazisi ? `"${esc(t.pastaYazisi)}"` : "—"}</div>`,
     alerji: alerjiVar(t) ? `<div class="f-kutu f-alerji">⚠ ALERJİ / ÖZEL: ${esc(t.alerji)}</div>` : "",
-    tasarim: `<div class="f-kutu f-blok">${esc(t.tasarimNotu)}${t.tasarimDegisikligi ? `\n<b>DEĞİŞİKLİK: ${esc(t.tasarimDegisikligi)}</b>` : ""}${t.ekIstek ? `\nEk: ${esc(t.ekIstek)}` : ""}</div>`,
+    tasarim: `<div class="f-kutu f-blok f-tasarim">${esc(t.tasarimNotu)}${t.tasarimDegisikligi ? `\n<b>DEĞİŞİKLİK: ${esc(t.tasarimDegisikligi)}</b>` : ""}${t.ekIstek ? `\nEk: ${esc(t.ekIstek)}` : ""}</div>`,
   };
   // Üst yarı: sipariş fişi (teslim / şube için, tüm bilgiler)
   const siparis = `<div class="yarim">
@@ -654,7 +657,7 @@ async function fisYazdir(t){
         <div>${esc(t.ad)} · ${esc(telGoster(t.telefon))}</div>
         <div class="f-fiyat">${esc(f)}${adres && t.teslimatUcreti ? ` <small>+ teslimat ${esc(tl(t.teslimatUcreti))}</small>` : ""}</div>
         ${adres && t.teslimatUcreti && t.fiyat ? `<div class="f-toplam">Toplam: ${esc(tl(Number(t.fiyat) + Number(t.teslimatUcreti)))}</div>` : ""}
-        <small>Ödeme: ${esc(t.odeme)}</small>
+        <div class="f-odeme">Ödeme: ${esc(t.odeme)}</div>
       </div>
     </div>
     ${ortak.pasta}${ortak.alerji}${ortak.tasarim}
