@@ -150,7 +150,8 @@ legend{ font-size:13px; font-weight:700; padding:0 6px; }
 .f-alerji{ border:2.5px solid #000; font-weight:900; font-size:10.5pt; padding:1mm 2.4mm; }
 .f-fatura{ font-size:10pt; border:0; padding:0 0.5mm; }
 .f-alt{ display:flex; justify-content:space-between; font-size:8pt; color:#444; margin-top:auto; }
-.f-kucukler{ display:flex; gap:4px; margin-top:4px; } .f-kucukler img{ width:30%; max-height:16mm; object-fit:cover; }
+.f-fotolar{ display:flex; gap:1.5mm; align-items:flex-start; }
+#fis .f-fotolar img{ width:auto; max-width:none; max-height:none; height:34mm; object-fit:contain; flex:none; }
 </style>
 </head>
 <body>
@@ -723,8 +724,8 @@ async function fisYazdir(t){
       <div class="f-kutu">${esc(cikis) || "&nbsp;"}<small>${cikisEtiket}</small></div>
       <div class="f-kutu">${esc(t.cikisSaati) || "&nbsp;"}<small>Üretimden çıkış</small></div></div>`,
     teslim: `<div class="f-kutu f-teslim">Teslimat saati: ${esc(t.teslimSaati)} · ${teslimYazi}</div>`,
-    foto: `<div>${fotolar[0] ? `<img src="${fotolar[0]}" alt="">` : ""}
-        ${fotolar.length > 1 ? `<div class="f-kucukler">${fotolar.slice(1).map(x => `<img src="${x}" alt="">`).join("")}</div>` : ""}</div>`,
+    // Sipariş fişinde tüm fotoğraflar baskı sırasıyla yan yana, kırpılmadan (yükseklik fotografiBuyut'ta ayarlanır).
+    foto: `<div><div class="f-fotolar">${fotolar.map(x => `<img src="${x}" alt="">`).join("")}</div></div>`,
     // Üç satır: kişi sayısı / içerik / yazı
     pasta: `<div class="f-kutu f-blok f-pasta"><b class="f-kisi">${esc(t.kisiSayisi)} kişilik</b>\n<span class="f-icerik">İçerik: <b>${esc(t.icMalzeme)}</b></span>\nYazı: ${t.pastaYazisi ? `"${esc(t.pastaYazisi)}"` : "—"}</div>`,
     alerji: alerjiVar(t) ? `<div class="f-kutu f-alerji">⚠ ALERJİ / ÖZEL: ${esc(t.alerji)}</div>` : "",
@@ -769,6 +770,8 @@ function fotografiBuyut(){
   fis.style.cssText = "display:block;position:absolute;left:-10000px;top:0;visibility:hidden;";   // ölçmek için görünmez göster
   const MM = 96 / 25.4;
   fis.querySelectorAll(".yarim").forEach(y => {
+    const sira = y.querySelector(".f-fotolar");
+    if(sira){ siparisFotolari(y, sira, MM); return; }
     const img = y.querySelector(".f-orta > div > img");
     if(!img) return;
     const orta = y.querySelector(".f-orta"), alt = y.querySelector(".f-alt"), uretim = y.classList.contains("f-uretim");
@@ -778,7 +781,7 @@ function fotografiBuyut(){
       // Ek fotoğraflar sağ sütunda kalan boşluğa sığacak kadar (en çok 60 mm) büyür; hiç yer yoksa ana fotoğrafın altına küçük iner.
       const ekler = y.querySelector(".f-ekler");
       if(ekler){
-        const kalan = orta.getBoundingClientRect().bottom - ekler.getBoundingClientRect().top - 2;
+        const kalan = orta.getBoundingClientRect().bottom - ekler.getBoundingClientRect().top - 1.5 * MM;
         if(kalan >= 18 * MM){
           ekler.querySelectorAll("img").forEach(e => e.style.maxHeight = Math.min(kalan, 60 * MM) + "px");
         } else {
@@ -806,6 +809,27 @@ function fotografiBuyut(){
 }
 
 // ————————————————————— yeni talep (1. adım ekipte: fiyat WhatsApp'ta konuşuldu, müşteri kabul etti)
+
+// Sipariş fişi: fotoğraflar yan yana aynı yükseklikte. Yarımda boş kalan yer kadar büyür (en çok 95 mm),
+// sıra müşteri kutusuna en az 85 mm bırakacak genişliği aşarsa hepsi birlikte küçülür; hiçbiri kırpılmaz.
+function siparisFotolari(y, sira, MM){
+  const imgs = Array.from(sira.querySelectorAll("img"));
+  if(!imgs.length) return;
+  const orta = y.querySelector(".f-orta"), alt = y.querySelector(".f-alt"), bosluk = 1.5 * MM * (imgs.length - 1);
+  const enOran = imgs.reduce((t, i) => t + (i.naturalHeight ? i.naturalWidth / i.naturalHeight : 1), 0);   // yükseklik başına toplam genişlik
+  const enGenis = orta.clientWidth - 85 * MM;   // müşteri kutusunda telefon numarası tek satıra sığsın
+  const sigar = h => Math.min(h, (enGenis - bosluk) / enOran);
+  const uygula = h => { imgs.forEach(i => i.style.height = h + "px"); orta.style.gridTemplateColumns = Math.max(h * enOran + bosluk, orta.clientWidth * 0.3) + "px 1fr"; };
+  const bosOlc = () => { alt.style.marginTop = "0";
+    const b = y.getBoundingClientRect().bottom - parseFloat(getComputedStyle(y).paddingBottom) - alt.getBoundingClientRect().bottom - 2;
+    alt.style.marginTop = ""; return b; };
+  let h = sigar(34 * MM);
+  uygula(h);
+  const bos = bosOlc();
+  if(bos > 2 * MM){ h = sigar(Math.min(h + bos, 95 * MM)); uygula(h); }
+  // Müşteri kutusu daralıp uzadıysa ve alt satır taştıysa fotoğrafları o kadar küçült.
+  for(let k = 0, b = bosOlc(); b < 0 && k < 5; k++, b = bosOlc()){ h = Math.max(15 * MM, h + b - 1); uygula(h); }
+}
 
 // Fotoğrafı küçült: uzun kenar en çok 1600 px, JPEG.
 function kucult(dosya){
