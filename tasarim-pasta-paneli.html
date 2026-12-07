@@ -118,8 +118,8 @@ legend{ font-size:13px; font-weight:700; padding:0 6px; }
 .f-teslim{ font-weight:800; font-size:11.5pt; padding:1.2mm 2.4mm; }
 .f-orta{ display:grid; grid-template-columns:40% 1fr; gap:2mm; min-height:0; align-items:start; }
 .f-orta img{ width:100%; max-height:34mm; object-fit:contain; object-position:left top; display:block; }
-.f-uretim .f-orta{ grid-template-columns:52% 1fr; flex:1 1 auto; flex-shrink:1; min-height:0; overflow:hidden; }
-.f-uretim .f-orta img{ max-height:66mm; }
+.f-uretim .f-orta{ grid-template-columns:44% 1fr; flex:1 1 auto; flex-shrink:1; min-height:0; overflow:hidden; }
+.f-uretim .f-orta img{ max-height:58mm; }
 .f-uretim .f-sag{ display:flex; flex-direction:column; gap:2.2mm; }
 /* Müşteri kutusu punto: bilgiler 12, fiyat 8,5, teslimat 8,5, toplam 12, ödeme 11 (kullanıcı ayarı) */
 .f-musteri{ text-align:center; font-weight:700; font-size:12pt; line-height:1.3; padding:1.4mm 2.4mm; }
@@ -131,8 +131,9 @@ legend{ font-size:13px; font-weight:700; padding:0 6px; }
 .f-blok{ min-height:7mm; font-size:10pt; white-space:pre-line; padding:1.2mm 2.4mm; }
 .f-uretim .f-blok{ font-size:12pt; line-height:1.6; padding:2mm 2.6mm; }
 /* Üretim fişinde kişi sayısı ve içerik daha büyük (sipariş fişi aynı kalır) */
-.f-uretim .f-pasta .f-kisi{ font-size:17pt; line-height:1.35; }
-.f-uretim .f-pasta .f-icerik{ font-size:14pt; line-height:1.45; }
+.f-uretim .f-pasta{ line-height:1.9; }
+.f-uretim .f-pasta .f-kisi{ font-size:21pt; line-height:1.6; }
+.f-uretim .f-pasta .f-icerik{ font-size:17pt; line-height:1.7; }
 .f-uretim .f-ust .f-kutu{ font-size:16pt; }
 .f-uretim .f-ust .f-kutu small{ font-size:10pt; }
 .f-alerji{ border:2.5px solid #000; font-weight:900; font-size:10.5pt; padding:1mm 2.4mm; }
@@ -258,7 +259,7 @@ function aktifMi(t){
   if((t.durum === "Yeni" || t.durum === "Fiyat verildi") && t.teslimTarihi < VERI.bugun) return false;
   return true;
 }
-const kimlik = t => t.ad || telGoster(t.telefon);
+const kimlik = t => t.ad || telGoster(t.telefon) || "(isim yok)";
 // Teslim şekli: sube (şubeden alım), adres (adrese teslim), mekan (mekâna teslim; rezervasyon sahibi)
 const adresliMi = s => s === "adres" || s === "mekan";
 // Fatura kuralı (sunucudakiyle aynı): şubeden alımda alınan şube, adrese/mekâna teslimde Nişantaşı.
@@ -552,7 +553,7 @@ function fiyatMesaji(t){
   s.push(onayBaglantisi(t));
   s.push("");
   s.push("Sipariş " + t.no + ": " + t.kisiSayisi + " kişilik, " + tarihYaz(t.teslimTarihi) + " " + gunAdi(t.teslimTarihi) + ", " + (adres ? (t.teslimSekli === "mekan" ? "mekâna" : "adrese") + " teslim (" + t.bolge + ")" : t.alimNoktasi + " şubeden alım"));
-  s.push("Tutar: " + tl(f + u) + (adres && u ? " (pasta " + tl(f) + " + teslimat " + tl(u) + ")" : ""));
+  if(f) s.push("Tutar: " + tl(f + u) + (adres && u ? " (pasta " + tl(f) + " + teslimat " + tl(u) + ")" : ""));
   s.push("Ödeme teslimattan sonra alınır.");
   return s.join("\n");
 }
@@ -562,20 +563,20 @@ async function eylem(e){
   const dugmeler = $("a-eylemler").querySelectorAll("button");
   if(e === "kapat") return kapat();
   if(e === "yaz"){
+    if(!telWa(t.telefon)) return bildir("Bu talepte telefon numarası yok. Müşteri bilgi formunu doldurunca gelir; ya da yukarıdaki Telefon alanına yazıp kaydedin.", true);
     if(!IPHONE) return waAc(t.telefon);
     return bildir(await kopyala(telGoster(t.telefon)) ? "Numara kopyalandı ✓ WhatsApp Business'ta arama kutusuna yapıştırın." : "Numara: " + telGoster(t.telefon), false);
   }
   if(e === "fiyat" || e === "kopyala"){
     // WhatsApp penceresi tıklamayla hemen açılmalı (yoksa tarayıcı engeller); kayıt arkadan yapılır.
     const o = Object.assign({}, t, formAlanlari());
-    if(!(o.fiyat > 0)) return bildir("Önce pasta fiyatını yazın.", true);
     if(!o.anahtar) return bildir("Bu talebin onay bağlantısı yok. Paneli yenileyip tekrar deneyin.", true);
     if(e === "fiyat") waAc(telWa(o.telefon), fiyatMesaji(o));
-    else if(await kopyala(fiyatMesaji(o))) bildir("Mesaj kopyalandı ✓ WhatsApp Business'ta " + telGoster(telWa(o.telefon)) + " sohbetine yapıştırın.");
+    else if(await kopyala(fiyatMesaji(o))) bildir("Mesaj kopyalandı ✓ WhatsApp Business'ta " + (telWa(o.telefon) ? telGoster(telWa(o.telefon)) + " sohbetine" : "müşterinin sohbetine") + " yapıştırın.");
     else return bildir("Kopyalanamadı. \"WhatsApp'ta aç\"ı kullanın.", true);
     dugmeler.forEach(b => b.disabled = true);
     try{
-      if(await kaydet(true) && talepBul(acik).durum === "Yeni") await durum("Fiyat verildi");
+      if(await kaydet(true) && talepBul(acik).durum === "Yeni" && o.fiyat > 0) await durum("Fiyat verildi");
     }finally{ yenidenCiz(); }
     return;
   }
@@ -690,7 +691,7 @@ function fotografiBuyut(){
     const orta = y.querySelector(".f-orta"), alt = y.querySelector(".f-alt"), uretim = y.classList.contains("f-uretim");
     if(uretim){
       // Üretimde fotoğraf alanı zaten boşluğu dolduruyor: fotoğrafı o alanın tamamına yay.
-      img.style.maxHeight = Math.min(orta.clientHeight - 1, 110 * MM) + "px";
+      img.style.maxHeight = Math.min(orta.clientHeight - 1, 85 * MM) + "px";   // fotoğraf biraz küçük, yazıya yer kalsın
       return;
     }
     alt.style.marginTop = "0";
@@ -739,12 +740,12 @@ function yeniAc(){
     <div class="ayrinti-ust"><h2>Yeni talep</h2></div>
     <div class="ipucu" style="margin-bottom:12px;">Fiyatı WhatsApp'ta konuşup müşteri kabul ettikten sonra açın. Kaydedince müşteriye gidecek bilgi formu bağlantısı hazırlanır; adı, saati, iç malzemeyi, adresi ve ödemeyi müşteri o formda girer.</div>
     <div class="iki">
-      <div class="satir"><label for="y-tel">Müşteri telefonu</label><input type="tel" id="y-tel" placeholder="05xx xxx xx xx"></div>
+      <div class="satir"><label for="y-tel">Müşteri telefonu (boş geçilebilir)</label><input type="tel" id="y-tel" placeholder="05xx xxx xx xx"></div>
       <div class="satir"><label for="y-tarih">Teslim tarihi</label><input type="date" id="y-tarih" min="${VERI.bugun}" value="${yarin}"></div>
     </div>
     <div class="iki">
       <div class="satir"><label for="y-kisi">Kişi sayısı</label><input type="number" id="y-kisi" min="1" max="500"></div>
-      <div class="satir"><label for="y-fiyat">Pasta fiyatı (TL)</label><input type="text" id="y-fiyat" inputmode="decimal"></div>
+      <div class="satir"><label for="y-fiyat">Pasta fiyatı (TL, boş geçilebilir)</label><input type="text" id="y-fiyat" inputmode="decimal"></div>
     </div>
     <div class="iki">
       <div class="satir"><label for="y-sekil">Teslim şekli</label><select id="y-sekil">${sekilSecenek("sube")}</select></div>
@@ -776,9 +777,9 @@ async function yeniKaydet(){
   const t = { telefon: $("y-tel").value.trim(), teslimTarihi: $("y-tarih").value, kisiSayisi: $("y-kisi").value, fiyat: sayiOku($("y-fiyat").value),
     teslimSekli: $("y-sekil").value, alimNoktasi: adres ? "" : $("y-alim").value, bolge: adres ? $("y-bolge").value : "",
     teslimatUcreti: adres ? sayiOku($("y-ucret").value) : null, tasarimNotu: $("y-not").value.trim(), fotolar: YENI_FOTO.slice() };
-  if(telWa(t.telefon).length !== 12) return bildir("Telefonu 05xx xxx xx xx biçiminde yazın.", true);
+  // Telefon ve fiyat boş geçilebilir; yazıldıysa doğru olmalı.
+  if(t.telefon && telWa(t.telefon).length !== 12) return bildir("Telefonu 05xx xxx xx xx biçiminde yazın (ya da boş bırakın).", true);
   if(!(Number(t.kisiSayisi) >= 1)) return bildir("Kişi sayısını yazın.", true);
-  if(!(t.fiyat > 0)) return bildir("Pasta fiyatını yazın.", true);
   if(!adres && !t.alimNoktasi) return bildir("Alım noktasını seçin.", true);
   if(adres && !t.bolge) return bildir("İlçeyi seçin.", true);
   if(!YENI_FOTO.length && !confirm("Fotoğraf eklemediniz. Fotoğrafsız kaydedilsin mi? (Sonra talebin içinden ekleyebilirsiniz.)")) return;

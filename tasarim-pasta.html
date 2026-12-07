@@ -170,6 +170,7 @@ button:disabled{ opacity:.55; cursor:default; }
       <div class="kart">
         <h2>Sipariş bilgileri</h2>
         <div class="satir"><label for="o-ad">Adınız soyadınız</label><input type="text" id="o-ad" autocomplete="name" maxlength="80"></div>
+        <div class="satir gizli" id="o-tel-k"><label for="o-tel">Cep telefonu (WhatsApp)</label><input type="tel" id="o-tel" autocomplete="tel" inputmode="tel" placeholder="05xx xxx xx xx"></div>
         <div class="iki">
           <div class="satir"><label for="o-saat">Teslim saati</label><select id="o-saat"></select></div>
           <div class="satir"><label for="o-ic">İç malzeme</label><select id="o-ic"></select></div>
@@ -359,7 +360,8 @@ function ozetCiz(t){
   const adres = t.teslimSekli === "adres" || t.teslimSekli === "mekan", u = adres ? (Number(t.teslimatUcreti) || 0) : 0, f = Number(t.fiyat) || 0;
   $("o-fiyat").innerHTML = f
     ? `<div class="satirlar"><span>Pasta</span><span>${tl(f)}</span></div>` + (adres ? `<div class="satirlar"><span>Teslimat</span><span>${tl(u)}</span></div>` : "") + `<div class="toplam"><span>Toplam</span><span>${tl(f + u)}</span></div>`
-    : `<div>Fiyatınız henüz hazırlanıyor. WhatsApp'tan ileteceğiz.</div>`;
+    : "";
+  $("o-fiyat").classList.toggle("gizli", !f);   // fiyat WhatsApp'ta konuşuldu, panelde henüz yazılmadıysa kutu gösterilmez
 }
 
 function ibanCiz(t, kutu){
@@ -389,6 +391,7 @@ function onayFormuKur(c){
   $("o-rez-k").classList.toggle("gizli", t.teslimSekli !== "mekan");
   $("o-adres-k").classList.toggle("gizli", t.teslimSekli !== "adres" && t.teslimSekli !== "mekan");
   $("o-kvkk-k").classList.toggle("gizli", !t.kvkkGerekli);
+  $("o-tel-k").classList.toggle("gizli", !t.telefonGerekli);
   $("o-odemeler").innerHTML = (c.odemeler[t.teslimSekli] || []).map(o =>
     `<label><input type="radio" name="o-odeme" value="${esc(o)}"${o === t.odeme ? " checked" : ""}> ${esc(o)}</label>`).join("");
 }
@@ -403,7 +406,7 @@ async function onayBaslat(){
     if(!c.ok) return bildir(c.hata);
     ONAY = c; ozetCiz(c.talep); $("onay").classList.remove("gizli");
     if(c.talep.onaylandi) return onayBasari(c.talep);
-    if(!c.talep.fiyat || c.talep.durum === "İptal"){ $("o-form").classList.add("gizli"); if(c.talep.durum === "İptal") bildir("Bu talep iptal edilmiş. Lütfen WhatsApp'tan bize yazın."); return; }
+    if(c.talep.durum === "İptal"){ $("o-form").classList.add("gizli"); bildir("Bu talep iptal edilmiş. Lütfen WhatsApp'tan bize yazın."); return; }
     onayFormuKur(c);
   }catch(h){ $("yukleniyor").classList.add("gizli"); bildir(baglantiHatasi(h)); }
 }
@@ -414,8 +417,9 @@ $("o-form").addEventListener("submit", async e => {
   const b = { ad: $("o-ad").value.trim(), teslimSaati: $("o-saat").value, icMalzeme: $("o-ic").value, pastaYazisi: $("o-yazi").value.trim(),
     tasarimNotu: $("o-not").value.trim(), adres: $("o-adres").value.trim(), rezervasyonAdi: $("o-rez").value.trim(),
     odeme: (document.querySelector('input[name=o-odeme]:checked') || {}).value || "", kvkk: $("o-kvkk").checked,
-    alerji: $("o-alerji").value.trim(), boyaUyarisi: $("o-boya").checked };
-  const hata = !b.ad ? ["o-ad", "Adınızı soyadınızı yazın."] : !b.teslimSaati ? ["o-saat", "Teslim saatini seçin."] : !b.icMalzeme ? ["o-ic", "İç malzemeyi seçin."]
+    alerji: $("o-alerji").value.trim(), boyaUyarisi: $("o-boya").checked, telefon: $("o-tel").value.trim() };
+  const telGecerli = /^(90)?5\d{9}$/.test(b.telefon.replace(/\D/g,"").replace(/^0090/,"90").replace(/^0/,""));
+  const hata = !b.ad ? ["o-ad", "Adınızı soyadınızı yazın."] : (t.telefonGerekli && !telGecerli) ? ["o-tel", "Telefon numarası 05xx xxx xx xx biçiminde olmalı."] : !b.teslimSaati ? ["o-saat", "Teslim saatini seçin."] : !b.icMalzeme ? ["o-ic", "İç malzemeyi seçin."]
     : ((t.teslimSekli === "adres" || t.teslimSekli === "mekan") && b.adres.length < 10) ? ["o-adres", "Açık adresi yazın."]
     : (t.teslimSekli === "mekan" && !b.rezervasyonAdi) ? ["o-rez", "Rezervasyon sahibinin adını yazın."] : !b.odeme ? [null, "Ödeme yöntemini seçin."]
     : !b.boyaUyarisi ? ["o-boya", "Gıda boyası uyarısını okuyup onay kutusunu işaretleyin."]

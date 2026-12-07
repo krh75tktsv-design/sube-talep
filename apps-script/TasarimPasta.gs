@@ -367,8 +367,9 @@ function fotolariKaydet(no, fotolar, baslangic) {
 
 // Ekip, fiyatı WhatsApp'ta konuşup müşteri kabul edince talebi panelden açar (1. adım elle).
 function talepOlustur(kisi, t) {
+  // Telefon ve fiyat boş geçilebilir (telefonu müşteri bilgi formunda yazar, fiyatı ekip sonra girer).
   const telefon = telefonWa(t.telefon);
-  if (!/^905\d{9}$/.test(telefon)) return { ok: false, hata: "Telefon numarası 05xx xxx xx xx biçiminde olmalı." };
+  if (telefon && !/^905\d{9}$/.test(telefon)) return { ok: false, hata: "Telefon numarası 05xx xxx xx xx biçiminde olmalı." };
   const teslimTarihi = metin(t.teslimTarihi, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(teslimTarihi) || teslimTarihi < bugunStr()) return { ok: false, hata: "Teslim tarihini seçin (bugün ya da sonrası)." };
   const kisiSayisi = Math.round(Number(t.kisiSayisi));
@@ -432,7 +433,7 @@ function onayOzeti(r, ibanGoster) {
     no: r.no, durum: r.durum, teslimTarihi: r.teslimTarihi, kisiSayisi: r.kisiSayisi, teslimSekli: r.teslimSekli,
     alimNoktasi: r.alimNoktasi, bolge: r.bolge, teslimatUcreti: r.teslimatUcreti, fiyat: r.fiyat,
     ad: r.ad, teslimSaati: r.teslimSaati, icMalzeme: r.icMalzeme, pastaYazisi: r.pastaYazisi, tasarimNotu: r.tasarimNotu,
-    adres: r.adres, odeme: r.odeme, rezervasyonAdi: r.rezervasyonAdi, alerji: r.alerji, kvkkGerekli: !r.kvkkOnay, onaylandi: !!r.onayZamani || ["Onaylandı", "Yazdırıldı", "Değişti", "Teslim edildi", "Ödendi"].indexOf(r.durum) >= 0,
+    adres: r.adres, odeme: r.odeme, rezervasyonAdi: r.rezervasyonAdi, alerji: r.alerji, kvkkGerekli: !r.kvkkOnay, telefonGerekli: !r.telefon, onaylandi: !!r.onayZamani || ["Onaylandı", "Yazdırıldı", "Değişti", "Teslim edildi", "Ödendi"].indexOf(r.durum) >= 0,
   };
   if (ibanGoster && r.odeme === "IBAN havale") { o.iban = ay.iban || ""; o.hesapAdi = ay.hesapAdi || ""; }
   return o;
@@ -452,7 +453,6 @@ function onayla(no, anahtar, b) {
   const r = onayTalebi(no, anahtar);
   if (!r) return { ok: false, hata: "Bağlantı geçersiz. Lütfen WhatsApp'tan bize yazın." };
   if (r.durum === "İptal") return { ok: false, hata: "Bu talep iptal edilmiş. Lütfen WhatsApp'tan bize yazın." };
-  if (!(Number(r.fiyat) > 0)) return { ok: false, hata: "Bu talebin fiyatı henüz verilmedi." };
   if (onayOzeti(r).onaylandi) return { ok: true, talep: onayOzeti(r, true), zatenOnayli: true };
 
   const ad = metin(b.ad, 80);
@@ -468,6 +468,12 @@ function onayla(no, anahtar, b) {
   }
   const odeme = metin(b.odeme, 40);
   if ((ODEMELER[r.teslimSekli] || []).indexOf(odeme) < 0) return { ok: false, hata: "Ödeme yöntemini seçin." };
+  // Ekip telefonu boş bıraktıysa müşteri bu formda yazar.
+  if (!r.telefon) {
+    const tel = telefonWa(b.telefon);
+    if (!/^905\d{9}$/.test(tel)) return { ok: false, hata: "Telefon numarası 05xx xxx xx xx biçiminde olmalı." };
+    r.telefon = tel;
+  }
 
   r.ad = ad; r.teslimSaati = teslimSaati; r.icMalzeme = icMalzeme; r.adres = adres; r.odeme = odeme;
   r.pastaYazisi = metin(b.pastaYazisi, 120);
