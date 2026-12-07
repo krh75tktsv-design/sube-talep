@@ -428,12 +428,18 @@ function onayTalebi(no, anahtar) {
   return r && r.anahtar && r.anahtar === anahtar ? r : null;
 }
 
+// Müşteri bilgi formunu doldurdu mu? Onaysız yazdırılan talepte (saat/iç/ödeme yok) form açık kalır.
+function onaylandiMi(r) {
+  if (r.onayZamani || ["Onaylandı", "Teslim edildi", "Ödendi"].indexOf(r.durum) >= 0) return true;
+  return ["Yazdırıldı", "Değişti"].indexOf(r.durum) >= 0 && !!(r.teslimSaati && r.icMalzeme && r.odeme);
+}
+
 function onayOzeti(r, ibanGoster) {
   const ay = ayarlar(), o = {
     no: r.no, durum: r.durum, teslimTarihi: r.teslimTarihi, kisiSayisi: r.kisiSayisi, teslimSekli: r.teslimSekli,
     alimNoktasi: r.alimNoktasi, bolge: r.bolge, teslimatUcreti: r.teslimatUcreti, fiyat: r.fiyat,
     ad: r.ad, teslimSaati: r.teslimSaati, icMalzeme: r.icMalzeme, pastaYazisi: r.pastaYazisi, tasarimNotu: r.tasarimNotu,
-    adres: r.adres, odeme: r.odeme, rezervasyonAdi: r.rezervasyonAdi, alerji: r.alerji, kvkkGerekli: !r.kvkkOnay, telefonGerekli: !r.telefon, onaylandi: !!r.onayZamani || ["Onaylandı", "Yazdırıldı", "Değişti", "Teslim edildi", "Ödendi"].indexOf(r.durum) >= 0,
+    adres: r.adres, odeme: r.odeme, rezervasyonAdi: r.rezervasyonAdi, alerji: r.alerji, kvkkGerekli: !r.kvkkOnay, telefonGerekli: !r.telefon, onaylandi: onaylandiMi(r),
   };
   if (ibanGoster && r.odeme === "IBAN havale") { o.iban = ay.iban || ""; o.hesapAdi = ay.hesapAdi || ""; }
   return o;
@@ -499,14 +505,14 @@ function onayla(no, anahtar, b) {
   return { ok: true, talep: onayOzeti(r, true) };
 }
 
-// Talep no: AAGG-NN (ör. 1129-03), oluşturma gününe göre sıra.
+// Talep no: AAGG-NN, oluşturma gününe göre sıra; günün ilk talebi 11'den başlar (ör. 1203-11, 1203-12).
 function yeniNo() {
   const on = Utilities.formatDate(new Date(), TZ, "MMdd") + "-";
   let en = 0;
   tumSatirlar("Talepler").forEach(function (r) {
     if (String(r.no).indexOf(on) === 0) en = Math.max(en, Number(String(r.no).slice(5)) || 0);
   });
-  return on + String(en + 1).padStart(2, "0");
+  return on + String(Math.max(en + 1, 11));
 }
 
 // ————————————————————————————————————————————— kimlik
@@ -655,7 +661,8 @@ function yazdirildi(kisi, no) {
   r.baskiSayisi = Number(r.baskiSayisi || 0) + 1;
   r.yazdirilma = simdiStr();
   r.degisiklik = "";
-  if (["Onaylandı", "Değişti", "Yazdırıldı"].indexOf(r.durum) >= 0) r.durum = "Yazdırıldı";
+  // Şubeden elle girilen talepler "Yeni"/"Fiyat verildi"yken de yazdırılır: yazdırınca hepsi "Yazdırıldı" olur.
+  if (["Yeni", "Fiyat verildi", "Onaylandı", "Değişti", "Yazdırıldı"].indexOf(r.durum) >= 0) r.durum = "Yazdırıldı";
   r.sonDegisiklik = r.yazdirilma;
   r.sonIslemYapan = kisi.ad;
   satirYaz("Talepler", r._satir, r);
