@@ -63,6 +63,7 @@ const SEKMELER = {
     ["Alerji", "alerji", "m"],                                         // alerji / glütensiz vb. özel beslenme notu
     ["BoyaUyarisiOnay", "boyaUyarisiOnay", "m"],                       // müşteri gıda boyası uyarısını okuduğunu onayladı (zaman)
     ["FaturaSubesi", "faturaSubesi", "m"],                             // ekip seçer; sipariş fişine basılır
+    ["UretimdeGizli", "uretimdeGizli", "m"],                           // üretim fişine basılmayacak fotoğraflar (virgüllü id)
   ],
   Kisiler: [["Ad", "ad", "m"], ["PIN", "pin", "m"], ["Aktif", "aktif", "b"]],
   Ayarlar: [["Anahtar", "anahtar", "m"], ["Deger", "deger", "m"], ["Aciklama", "aciklama", "m"]],
@@ -122,6 +123,7 @@ function sekme(ad) {
   let s = kitap.getSheetByName(ad);
   if (!s) s = kitap.insertSheet(ad);
   const basliklar = SEKMELER[ad].map(function (x) { return x[0]; });
+  if (s.getMaxColumns() < basliklar.length) s.insertColumnsAfter(s.getMaxColumns(), basliklar.length - s.getMaxColumns());
   if (s.getLastRow() === 0 || s.getRange(1, 1).getValue() !== basliklar[0] ||
       s.getRange(1, basliklar.length).getValue() !== basliklar[basliklar.length - 1]) {
     s.getRange(1, 1, 1, basliklar.length).setValues([basliklar]).setFontWeight("bold").setBackground("#f3f4f6");
@@ -175,6 +177,7 @@ function doPost(e) {
         case "inceliyorum":   return json(inceliyorum(kisi, String(v.no || "")));
         case "talepOlustur":  return json(talepOlustur(kisi, v.talep || {}));
         case "fotoEkle":      return json(fotoEkle(kisi, String(v.no || ""), v.fotolar));
+        case "fotoDuzen":     return json(fotoDuzen(kisi, String(v.no || ""), v.fotolar, v.gizli));
         case "pinDegistir":   return json(pinDegistir(kisi, String(v.yeniPin || "")));
         default:              return json({ ok: false, hata: "Bilinmeyen işlem: " + v.islem });
       }
@@ -420,6 +423,24 @@ function fotoEkle(kisi, no, fotolar) {
   return { ok: true, talep: disTalep(r) };
 }
 
+// Fotoğrafların baskı sırası ve üretim fişinde gösterilmeyecekler. Yalnızca var olan fotoğraflar yeniden dizilir;
+// SonDegisiklik'e dokunulmaz (açık formu olan biri kaydederken "başkası değiştirdi" hatası almasın), "Değişti" sayılmaz.
+function fotoDuzen(kisi, no, fotolar, gizli) {
+  const r = bul(no);
+  if (!r) return { ok: false, hata: "Talep bulunamadı." };
+  const mevcut = r.fotolar ? String(r.fotolar).split(",").filter(String) : [];
+  const yeni = (Array.isArray(fotolar) ? fotolar : []).map(String);
+  if (yeni.length !== mevcut.length || yeni.some(function (x) { return mevcut.indexOf(x) < 0; }) ||
+      mevcut.some(function (x) { return yeni.indexOf(x) < 0; })) {
+    return { ok: false, hata: "Fotoğraflar bu arada değişmiş. Yenile'ye basıp tekrar deneyin." };
+  }
+  const g = (Array.isArray(gizli) ? gizli : []).map(String).filter(function (x) { return yeni.indexOf(x) >= 0; });
+  r.fotolar = yeni.join(",");
+  r.uretimdeGizli = g.join(",");
+  satirYaz("Talepler", r._satir, r);
+  return { ok: true, talep: disTalep(r) };
+}
+
 // Onay bağlantısı için tahmin edilemeyen kod (talebe özel).
 function yeniAnahtar() { return Utilities.getUuid().replace(/-/g, "").slice(0, 24); }
 
@@ -552,6 +573,7 @@ function disTalep(r) {
   const o = {};
   SEKMELER.Talepler.forEach(function (a) { o[a[1]] = r[a[1]]; });
   o.fotolar = r.fotolar ? String(r.fotolar).split(",").filter(String) : [];
+  o.uretimdeGizli = r.uretimdeGizli ? String(r.uretimdeGizli).split(",").filter(String) : [];
   return o;
 }
 

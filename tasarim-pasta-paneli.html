@@ -80,7 +80,13 @@ button:disabled{ opacity:.5; cursor:default; }
 .uyari{ padding:10px 12px; border-radius:10px; background:var(--sari-soft); color:var(--sari); font-size:14px; margin-bottom:12px; font-weight:600; }
 .uyari.kirmizi{ background:var(--err-soft); color:var(--err); white-space:pre-line; }
 .foto-sira{ display:flex; gap:8px; margin-bottom:14px; overflow-x:auto; }
-.foto-sira a{ flex:none; }
+.foto-sira a,.foto-sira .fk{ flex:none; }
+.foto-sira .fk{ display:flex; flex-direction:column; gap:4px; }
+.foto-sira .fk.gizli-uretim img,.foto-sira .fk.gizli-uretim .yer{ opacity:.35; }
+.foto-sira .fk-ara{ display:flex; gap:6px; align-items:center; font-size:12px; color:var(--text-2); }
+.foto-sira .fk-ara button{ padding:3px 8px; font-size:12px; }
+.foto-sira .fk-ara label{ display:flex; gap:3px; align-items:center; margin:0; font-size:12px; font-weight:600; cursor:pointer; }
+.foto-sira .fk-ara input{ width:auto; margin:0; }
 .foto-sira img,.foto-sira .yer{ height:150px; border-radius:10px; display:block; border:1px solid var(--line); }
 .foto-sira .yer{ width:150px; display:flex; align-items:center; justify-content:center; color:var(--text-2); font-size:13px; background:var(--bg); }
 fieldset{ border:1px solid var(--line); border-radius:12px; padding:12px 12px 2px; margin:0 0 14px; }
@@ -119,8 +125,13 @@ legend{ font-size:13px; font-weight:700; padding:0 6px; }
 .f-orta{ display:grid; grid-template-columns:40% 1fr; gap:2mm; min-height:0; align-items:start; }
 .f-orta img{ width:100%; max-height:34mm; object-fit:contain; object-position:left top; display:block; }
 .f-uretim .f-orta{ grid-template-columns:44% 1fr; flex:1 1 auto; flex-shrink:1; min-height:0; overflow:hidden; }
+/* Orta alan yarımın kalan yüksekliğini alır, içerik uzunsa altındaki fatura/alt satırlarını dışarı itmez. */
+#fis .yarim.f-uretim > .f-orta{ flex:1 1 0; }
 .f-uretim .f-orta img{ max-height:58mm; }
-.f-uretim .f-sag{ display:flex; flex-direction:column; gap:2.2mm; }
+.f-uretim .f-sag{ display:flex; flex-direction:column; gap:2.2mm; min-height:0; }
+/* Üretimde ek fotoğraflar sağ sütunda, pasta bilgisinin altında yan yana (sayfanın altından taşmasın) */
+.f-uretim .f-ekler{ display:flex; gap:2mm; min-height:0; }
+.f-uretim .f-ekler img{ max-height:40mm; max-width:calc(50% - 1mm); width:auto; object-fit:contain; object-position:left top; }
 /* Müşteri kutusu punto: bilgiler 12, fiyat 8,5, teslimat 8,5, toplam 12, ödeme 11 (kullanıcı ayarı) */
 .f-musteri{ text-align:center; font-weight:700; font-size:12pt; line-height:1.3; padding:1.4mm 2.4mm; }
 .f-musteri .f-fiyat{ font-size:8.5pt; margin-top:1px; }
@@ -362,8 +373,7 @@ async function ac(no){
     ${!t.fiyat && KAPALI.indexOf(t.durum) < 0 ? `<div class="uyari kirmizi">Fiyat yazılmamış. WhatsApp'ta konuştuğunuz fiyatı "Pasta fiyatı" kutusuna yazıp Kaydet'e basın.</div>` : ""}
     ${t.onayZamani ? `<div class="uyari" style="background:var(--ok-soft);color:var(--ok);">Müşteri onay sayfasından onayladı (${esc(t.onayZamani.slice(0,16))}).</div>` : (t.durum === "Fiyat verildi" ? `<div class="ipucu" style="margin-bottom:10px;">Müşterinin onay bağlantısından onaylaması bekleniyor. WhatsApp'tan onaylarsa "Müşteri onayladı"ya basın.</div>` : "")}
     ${t.durum === "Değişti" && t.degisiklik ? `<div class="uyari kirmizi">Son baskıdan sonra değişti — yeniden yazdırın:\n${esc(t.degisiklik)}</div>` : ""}
-    <div class="foto-sira">${t.fotolar.map(id => `<a data-foto-ac="${esc(id)}" href="#">${FOTO[id] ? `<img src="${FOTO[id]}" alt="">` : `<div class="yer" data-buyuk="${esc(id)}">Yükleniyor…</div>`}</a>`).join("")}
-      ${t.fotolar.length < 3 ? `<label class="yer" style="cursor:pointer;">＋ Fotoğraf ekle<input type="file" id="a-foto-ekle" accept="image/*" multiple style="display:none"></label>` : ""}</div>
+    <div class="foto-sira" id="a-fotolar">${fotoSirasiHtml(t)}</div>
     <div class="ekip"><fieldset><legend>Ekip</legend>
       <div class="uc">
         <div class="satir"><label for="a-fiyat">Pasta fiyatı (TL)</label><input type="text" id="a-fiyat" inputmode="decimal" value="${t.fiyat ?? ""}"></div>
@@ -423,6 +433,30 @@ async function ac(no){
     const yer = document.querySelector(`[data-buyuk="${CSS.escape(id)}"]`);
     if(veri && yer){ const img = document.createElement("img"); img.src = veri; img.alt = ""; yer.replaceWith(img); }
   }
+}
+
+// Fotoğraflar baskı sırasıyla: ilki fişte büyük basılır. "Öne al" sırayı değiştirir, "Üretimde" işareti kalkınca o fotoğraf üretim fişine basılmaz.
+function fotoSirasiHtml(t){
+  const gizli = t.uretimdeGizli || [], cok = t.fotolar.length > 1;
+  return t.fotolar.map((id, i) => `<div class="fk${gizli.indexOf(id) >= 0 ? " gizli-uretim" : ""}">
+      <a data-foto-ac="${esc(id)}" href="#">${FOTO[id] ? `<img src="${FOTO[id]}" alt="">` : `<div class="yer" data-buyuk="${esc(id)}">Yükleniyor…</div>`}</a>
+      <div class="fk-ara">${i > 0 ? `<button type="button" class="ikincil" data-foto-one="${i}" title="Fişte daha önce basılsın">◀ Öne al</button>` : (cok ? `<span>Ana fotoğraf</span>` : "")}
+        <label title="İşareti kaldırırsanız bu fotoğraf üretim fişine basılmaz"><input type="checkbox" data-foto-uretim="${esc(id)}"${gizli.indexOf(id) >= 0 ? "" : " checked"}> Üretimde</label></div>
+    </div>`).join("")
+    + (t.fotolar.length < 3 ? `<label class="yer" style="cursor:pointer;">＋ Fotoğraf ekle<input type="file" id="a-foto-ekle" accept="image/*" multiple style="display:none"></label>` : "");
+}
+
+async function fotoDuzenKaydet(t, fotolar, gizli){
+  const no = t.no;
+  try{
+    const c = await api("fotoDuzen", { no, fotolar, gizli });
+    if(!c.ok) throw new Error(c.hata);
+    // Yalnızca fotoğraf/üretim bilgisi güncellenir; formda kaydedilmemiş yazılar kaybolmasın.
+    const eski = talepBul(no);
+    talepGuncelle(Object.assign({}, eski, { fotolar: c.talep.fotolar, uretimdeGizli: c.talep.uretimdeGizli }));
+    bildir("Fotoğraf düzeni kaydedildi ✓");
+  }catch(err){ bildir(err.message || "Kaydedilemedi.", true); }
+  if(acik === no){ $("a-fotolar").innerHTML = fotoSirasiHtml(talepBul(no)); listeCiz(); }
 }
 
 function sekilGoster(ilk){
@@ -665,8 +699,8 @@ function yenidenCiz(){
 const alerjiVar = t => !!t.alerji && !/^(yok|yoktur|hayır|hayir|yok\.|-|—|–|0)$/i.test(String(t.alerji).trim());
 
 async function fisYazdir(t){
-  const fotolar = [];
-  for(const id of t.fotolar) fotolar.push(await fotoGetir(id));
+  const fotolar = [], uretimFoto = [], gizli = t.uretimdeGizli || [];
+  for(const id of t.fotolar){ const v = await fotoGetir(id); if(!v) continue; fotolar.push(v); if(gizli.indexOf(id) < 0) uretimFoto.push(v); }
   const adres = adresliMi(t.teslimSekli);
   // Şubeden alımda kutuda pastanın gideceği şube yazar; adrese/mekâna teslimde atölyeden çıkar.
   const subeden = t.teslimSekli === "sube" && t.alimNoktasi;
@@ -690,7 +724,7 @@ async function fisYazdir(t){
       <div class="f-kutu">${esc(t.cikisSaati) || "&nbsp;"}<small>Üretimden çıkış</small></div></div>`,
     teslim: `<div class="f-kutu f-teslim">Teslimat saati: ${esc(t.teslimSaati)} · ${teslimYazi}</div>`,
     foto: `<div>${fotolar[0] ? `<img src="${fotolar[0]}" alt="">` : ""}
-        ${fotolar.length > 1 ? `<div class="f-kucukler">${fotolar.slice(1).filter(Boolean).map(x => `<img src="${x}" alt="">`).join("")}</div>` : ""}</div>`,
+        ${fotolar.length > 1 ? `<div class="f-kucukler">${fotolar.slice(1).map(x => `<img src="${x}" alt="">`).join("")}</div>` : ""}</div>`,
     // Üç satır: kişi sayısı / içerik / yazı
     pasta: `<div class="f-kutu f-blok f-pasta"><b class="f-kisi">${esc(t.kisiSayisi)} kişilik</b>\n<span class="f-icerik">İçerik: <b>${esc(t.icMalzeme)}</b></span>\nYazı: ${t.pastaYazisi ? `"${esc(t.pastaYazisi)}"` : "—"}</div>`,
     alerji: alerjiVar(t) ? `<div class="f-kutu f-alerji">⚠ ALERJİ / ÖZEL: ${esc(t.alerji)}</div>` : "",
@@ -716,8 +750,9 @@ async function fisYazdir(t){
   const uretim = `<div class="yarim f-uretim">
     <div class="f-baslik"><span>ÜRETİM</span><span>Talep ${esc(t.no)}</span></div>
     ${ortak.ust}${ortak.teslim}
-    <div class="f-orta">${ortak.foto}
-      <div class="f-sag">${ortak.pasta}${ortak.alerji}</div>   <!-- tasarım notu kutusu üretim fişinde yok (kullanıcı isteği) -->
+    <div class="f-orta"><div>${uretimFoto[0] ? `<img src="${uretimFoto[0]}" alt="">` : ""}</div>
+      <div class="f-sag">${ortak.pasta}${ortak.alerji}
+        ${uretimFoto.length > 1 ? `<div class="f-ekler">${uretimFoto.slice(1).map(x => `<img src="${x}" alt="">`).join("")}</div>` : ""}</div>   <!-- tasarım notu kutusu üretim fişinde yok (kullanıcı isteği) -->
     </div>
     <div class="f-kutu f-fatura"><b>Fatura edilecek şube:</b> ${esc(t.faturaSubesi || faturaKuraliPanel(t))}</div>
     <div class="f-alt"><span>Talep ${esc(t.no)}</span><span>Yazdırıldı: ${esc(simdi)}</span></div>
@@ -740,6 +775,20 @@ function fotografiBuyut(){
     if(uretim){
       // Üretimde fotoğraf alanı zaten boşluğu dolduruyor: fotoğrafı o alanın tamamına yay.
       img.style.maxHeight = Math.min(orta.clientHeight - 1, 85 * MM) + "px";   // fotoğraf biraz küçük, yazıya yer kalsın
+      // Ek fotoğraflar sağ sütunda kalan boşluğa sığacak kadar (en çok 60 mm) büyür; hiç yer yoksa ana fotoğrafın altına küçük iner.
+      const ekler = y.querySelector(".f-ekler");
+      if(ekler){
+        const kalan = orta.getBoundingClientRect().bottom - ekler.getBoundingClientRect().top - 2;
+        if(kalan >= 18 * MM){
+          ekler.querySelectorAll("img").forEach(e => e.style.maxHeight = Math.min(kalan, 60 * MM) + "px");
+        } else {
+          const sol = img.parentElement, kH = 20 * MM;
+          ekler.querySelectorAll("img").forEach(e => { e.style.maxHeight = kH + "px"; e.style.maxWidth = "calc(33% - 1mm)"; });
+          sol.appendChild(ekler);
+          ekler.style.marginTop = "1mm";
+          img.style.maxHeight = Math.max(30 * MM, Math.min(orta.clientHeight - kH - 2 * MM, 85 * MM)) + "px";
+        }
+      }
       return;
     }
     alt.style.marginTop = "0";
@@ -892,11 +941,17 @@ $("liste").addEventListener("click", e => { const k = e.target.closest(".talep")
 $("perde").addEventListener("click", e => {
   if(e.target === $("perde")) return kapat();
   const b = e.target.closest("button[data-e]"); if(b) return eylem(b.dataset.e);
+  const one = e.target.closest("[data-foto-one]");
+  if(one){ const t = talepBul(acik), i = Number(one.dataset.fotoOne), f = t.fotolar.slice(); [f[i - 1], f[i]] = [f[i], f[i - 1]];
+    return fotoDuzenKaydet(t, f, (t.uretimdeGizli || []).slice()); }
   const a = e.target.closest("[data-foto-ac]");
   if(a){ e.preventDefault(); const v = FOTO[a.dataset.fotoAc]; if(v){ const w = window.open(); if(w) w.document.write(`<img src="${v}" style="max-width:100%">`); } }
 });
 $("perde").addEventListener("input", e => {
   if(e.target.id === "a-ic-ozel"){ kirli = true; return; }
+  if(e.target.dataset.fotoUretim){ const t = talepBul(acik), id = e.target.dataset.fotoUretim;
+    const g = (t.uretimdeGizli || []).filter(x => x !== id); if(!e.target.checked) g.push(id);
+    return fotoDuzenKaydet(t, t.fotolar.slice(), g); }
   if(e.target.id === "a-ic"){ const d = e.target.value === IC_DIGER; $("a-ic-ozel").classList.toggle("gizli", !d); if(d) $("a-ic-ozel").focus(); }
   if(!e.target.id || !ALAN[e.target.id]) return;
   kirli = true;
