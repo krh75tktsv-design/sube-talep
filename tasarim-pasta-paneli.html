@@ -339,6 +339,13 @@ function secenek(liste, secili, bos){
   const l = liste.slice(); if(secili && l.indexOf(secili) < 0) l.unshift(secili);
   return (bos ? `<option value="">${bos}</option>` : "") + l.map(x => `<option${x === secili ? " selected" : ""}>${esc(x)}</option>`).join("");
 }
+// İç malzeme: listeden seçilir; listede olmayan özel içerik için "Diğer (elle yaz)" ile kutuya yazılır.
+const IC_DIGER = "__diger";
+function icAlani(deger){
+  const ozel = !!deger && VERI.icMalzemeler.indexOf(deger) < 0;
+  return `<select id="a-ic">${secenek(VERI.icMalzemeler, ozel ? "" : deger, "—")}<option value="${IC_DIGER}"${ozel ? " selected" : ""}>Diğer (elle yaz)…</option></select>
+    <input type="text" id="a-ic-ozel" maxlength="80" placeholder="Özel içeriği yazın" value="${ozel ? esc(deger) : ""}" class="${ozel ? "" : "gizli"}" style="margin-top:6px;">`;
+}
 function saatler(secili){
   const l = []; for(let d = 6*60; d <= 22*60; d += 15) l.push(String(Math.floor(d/60)).padStart(2,"0")+":"+String(d%60).padStart(2,"0"));
   return secenek(l, secili, "—");
@@ -381,7 +388,7 @@ async function ac(no){
         <div class="satir"><label for="a-kisi">Kişi sayısı</label><input type="number" id="a-kisi" value="${esc(t.kisiSayisi)}"></div>
       </div>
       <div class="iki">
-        <div class="satir"><label for="a-ic">İç malzeme</label><select id="a-ic">${secenek(VERI.icMalzemeler, t.icMalzeme, "—")}</select></div>
+        <div class="satir"><label for="a-ic">İç malzeme</label>${icAlani(t.icMalzeme)}</div>
         <div class="satir"><label for="a-yazi">Pasta yazısı</label><input type="text" id="a-yazi" value="${esc(t.pastaYazisi)}"></div>
       </div>
       <div class="satir"><label for="a-alerji">Alerji / özel beslenme</label><input type="text" id="a-alerji" value="${esc(t.alerji)}"></div>
@@ -439,6 +446,7 @@ function formAlanlari(){
     if(SAYI_ALAN.indexOf(alan) >= 0) v = sayiOku(v);
     o[alan] = v;
   });
+  if(o.icMalzeme === IC_DIGER) o.icMalzeme = $("a-ic-ozel").value.trim();
   if(adresliMi(o.teslimSekli)){ o.alimNoktasi = ""; if(o.teslimSekli !== "mekan") o.rezervasyonAdi = ""; }
   else { o.bolge = ""; o.adres = ""; o.teslimatUcreti = null; o.rezervasyonAdi = ""; }
   return o;
@@ -492,12 +500,28 @@ function teslimEksigi(o){
   return null;
 }
 
+// Müşterinin formda kendi yazdığı bilgiler: değiştirilirse ekip uyarılır ("ben öyle yazmamıştım" olmasın).
+const MUSTERI_ALAN = { ad:"Ad", telefon:"Telefon", teslimTarihi:"Teslim tarihi", teslimSaati:"Teslim saati", kisiSayisi:"Kişi sayısı",
+  icMalzeme:"İç malzeme", teslimSekli:"Teslim şekli", alimNoktasi:"Alım şubesi", bolge:"İlçe", adres:"Adres", odeme:"Ödeme",
+  pastaYazisi:"Pasta yazısı", tasarimNotu:"Tasarım notu", rezervasyonAdi:"Rezervasyon adı", alerji:"Alerji" };
+function musteriDegisikligiOnayli(t, d){
+  if(!t.onayZamani) return true;   // müşteri formu doldurmadıysa bilgiler ekibin
+  const goster = (k, v) => { v = v == null ? "" : String(v); if(k === "teslimSekli") v = SEKIL_AD[v] || v;
+    if(k === "teslimTarihi" && /^\d{4}-\d{2}-\d{2}$/.test(v)) v = tarihYaz(v); if(k === "telefon") v = telGoster(telWa(v));
+    v = v.replace(/\s+/g, " ").trim(); return v ? (v.length > 60 ? v.slice(0, 60) + "…" : v) : "(boş)"; };
+  const satirlar = Object.keys(d).filter(k => MUSTERI_ALAN[k]).map(k => "• " + MUSTERI_ALAN[k] + ": " + goster(k, t[k]) + "  →  " + goster(k, d[k]));
+  if(!satirlar.length) return true;
+  return confirm("DİKKAT: Müşterinin formda yazdığı bilgiyi değiştiriyorsunuz.\n\n" + satirlar.join("\n") +
+    "\n\nMüşteriyle konuşup bu değişikliği onayladıysanız Tamam'a basın. Yanlışlıkla değiştirdiyseniz İptal'e basın.");
+}
+
 async function kaydet(sessiz){
   const eksik = acik && $("a-sekil") ? teslimEksigi(formAlanlari()) : null;
   if(eksik){ bildir(eksik[1], true); const e = $(eksik[0]); if(e){ e.focus(); e.style.outline = "2px solid var(--err)"; } return false; }
   const d = degisenler();
   if(!Object.keys(d).length){ kirli = false; return true; }
   const t = talepBul(acik);
+  if(!musteriDegisikligiOnayli(t, d)){ bildir("Kaydedilmedi. Değişikliği geri almak için talebi kapatıp kaydetmeden çıkın.", true); return false; }
   const c = await api("talepKaydet", { no: acik, surum: t.sonDegisiklik, alanlar: d });
   if(!c.ok){
     bildir(c.hata, true);
@@ -848,6 +872,8 @@ $("perde").addEventListener("click", e => {
   if(a){ e.preventDefault(); const v = FOTO[a.dataset.fotoAc]; if(v){ const w = window.open(); if(w) w.document.write(`<img src="${v}" style="max-width:100%">`); } }
 });
 $("perde").addEventListener("input", e => {
+  if(e.target.id === "a-ic-ozel"){ kirli = true; return; }
+  if(e.target.id === "a-ic"){ const d = e.target.value === IC_DIGER; $("a-ic-ozel").classList.toggle("gizli", !d); if(d) $("a-ic-ozel").focus(); }
   if(!e.target.id || !ALAN[e.target.id]) return;
   kirli = true;
   if(e.target.id === "a-sekil") sekilGoster();
