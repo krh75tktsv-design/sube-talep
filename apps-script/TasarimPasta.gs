@@ -28,7 +28,8 @@ const FATURA_ADRESE_TESLIM = "Nişantaşı";
 function faturaKurali(r) { return r.teslimSekli === "sube" ? (r.alimNoktasi || "") : FATURA_ADRESE_TESLIM; }
 const DURUMLAR = ["Yeni", "Fiyat verildi", "Onaylandı", "Yazdırıldı", "Değişti", "Teslim edildi", "Ödendi", "İptal"];
 const EN_COK_FOTO = 3;
-const SAATLIK_TALEP = 5;            // aynı telefondan saatte en çok talep
+const GUNLUK_TALEP = 2;             // aynı telefondan 24 saatte en çok form siparişi (iptaller sayılmaz)
+const EN_GEC_GUN = 30;              // teslim tarihi en geç bugünden 30 gün sonra
 const HATALI_DENEME = 5;
 const KILIT_DAKIKA = 15;
 const LISTE_GUN = 45;               // panel teslim tarihi bugünden bu kadar gün önceye kadar olanları getirir
@@ -297,13 +298,16 @@ function talepGonder(t) {
   if (!ad) return { ok: false, hata: "Adınızı soyadınızı yazın." };
   if (!/^905\d{9}$/.test(telefon)) return { ok: false, hata: "Telefon numarası 05xx xxx xx xx biçiminde olmalı." };
 
-  const cache = CacheService.getScriptCache(), sayacAnahtar = "talep:" + telefon;
-  const sayac = Number(cache.get(sayacAnahtar) || 0);
-  if (sayac >= SAATLIK_TALEP) return { ok: false, hata: "Bu numaradan çok fazla sipariş gönderildi. Lütfen WhatsApp'tan bize yazın." };
+  const sinir = Utilities.formatDate(new Date(Date.now() - 24 * 3600 * 1000), TZ, "yyyy-MM-dd HH:mm:ss");
+  const sonSiparis = tumSatirlar("Talepler").filter(function (r) {
+    const o = r.olusturma instanceof Date ? Utilities.formatDate(r.olusturma, TZ, "yyyy-MM-dd HH:mm:ss") : String(r.olusturma || "");
+    return telefonWa(r.telefon) === telefon && r.durum !== "İptal" && o >= sinir;
+  }).length;
+  if (sonSiparis >= GUNLUK_TALEP) return { ok: false, hata: "Bu numaradan bu bağlantıyla en fazla " + GUNLUK_TALEP + " sipariş verilebilir. Yeni bir sipariş için lütfen WhatsApp'tan bizden yeni bağlantı isteyin." };
 
   const bugun = bugunStr(), teslimTarihi = metin(t.teslimTarihi, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(teslimTarihi) || teslimTarihi <= bugun) return { ok: false, hata: "Teslim tarihi en erken yarın olabilir." };
-  if (teslimTarihi > gunEkle(bugun, 180)) return { ok: false, hata: "Teslim tarihi en fazla 6 ay sonrası olabilir." };
+  if (teslimTarihi > gunEkle(bugun, EN_GEC_GUN)) return { ok: false, hata: "Teslim tarihi en fazla 1 ay sonrası olabilir." };
   const teslimSaati = metin(t.teslimSaati, 5);
   if (!/^\d{2}:\d{2}$/.test(teslimSaati)) return { ok: false, hata: "Teslim saatini seçin." };
   const kisiSayisi = Math.round(Number(t.kisiSayisi));
@@ -346,7 +350,6 @@ function talepGonder(t) {
     kvkkOnay: simdi, onayZamani: simdi, anahtar: yeniAnahtar(),
     faturaSubesi: faturaKurali({ teslimSekli: teslimSekli, alimNoktasi: alimNoktasi }),
   });
-  cache.put(sayacAnahtar, String(sayac + 1), 3600);
   const sonuc = { ok: true, no: no };
   if (odeme === "IBAN havale") { const ay = ayarlar(); sonuc.iban = ay.iban || ""; sonuc.hesapAdi = ay.hesapAdi || ""; }
   return sonuc;
@@ -648,6 +651,8 @@ function durumDegistir(kisi, no, durum) {
   if (!r) return { ok: false, hata: "Talep bulunamadı." };
   if (DURUMLAR.indexOf(durum) < 0) return { ok: false, hata: "Geçersiz durum." };
   if (durum === "Fiyat verildi" && !(Number(r.fiyat) > 0)) return { ok: false, hata: "Önce fiyatı yazıp kaydedin." };
+  // "Değişti" → "Yazdırıldı": ekip küçük değişiklikte yeniden yazdırmaya gerek görmedi; bekleyen değişiklik notu silinir.
+  if (durum === "Yazdırıldı" && r.durum === "Değişti") r.degisiklik = "";
   r.durum = durum;
   r.sonDegisiklik = simdiStr();
   r.sonIslemYapan = kisi.ad;

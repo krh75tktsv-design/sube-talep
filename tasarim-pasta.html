@@ -235,7 +235,7 @@ function saatSecenek(secili){
 }
 
 function formuKur(){
-  $("f-tarih").min = gunEkle(AYAR.bugun, 1); $("f-tarih").max = gunEkle(AYAR.bugun, 180);
+  $("f-tarih").min = gunEkle(AYAR.bugun, 1); $("f-tarih").max = gunEkle(AYAR.bugun, 30);
   $("f-saat").innerHTML = saatSecenek("");
   $("f-ic").innerHTML = '<option value="">Seçin</option>' + AYAR.icMalzemeler.map(x => `<option>${esc(x)}</option>`).join("");
   $("f-sube").innerHTML = '<option value="">Seçin</option>' + AYAR.alimNoktalari.map(x => `<option>${esc(x)}</option>`).join("");
@@ -303,6 +303,7 @@ function denetle(t){
   if(!(Number(t.kisiSayisi) >= 1)) return ["f-kisi", "Kaç kişilik olacağını yazın."];
   if(!t.icMalzeme) return ["f-ic", "İç malzemeyi seçin."];
   if(!t.teslimTarihi || t.teslimTarihi < $("f-tarih").min) return ["f-tarih", "Teslim tarihi en erken yarın olabilir."];
+  if(t.teslimTarihi > $("f-tarih").max) return ["f-tarih", "Teslim tarihi en fazla 1 ay sonrası olabilir."];
   if(!t.teslimSaati) return ["f-saat", "Teslim saatini seçin."];
   if(!t.teslimSekli) return [null, "Teslim şeklini seçin."];
   if(t.teslimSekli === "sube" && !t.alimNoktasi) return ["f-sube", "Alacağınız şubeyi seçin."];
