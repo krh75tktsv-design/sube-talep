@@ -472,6 +472,7 @@ function eylemleriCiz(){
   }
   if(d === "Yeni" || d === "Fiyat verildi") h += dugme("onay", "Müşteri onayladı", "ikincil");
   if(d !== "İptal") h += dugme("yazdir", d === "Değişti" ? "Yeniden yazdır" : "Fişi yazdır", d === "Değişti" ? "" : "ikincil");
+  if(d === "Değişti") h += dugme("gerekyok", "Yeniden yazdırmaya gerek yok", "ikincil");
   if(["Yazdırıldı", "Onaylandı", "Değişti"].indexOf(d) >= 0) h += dugme("teslim", "Teslim edildi", "ikincil");
   if(d === "Teslim edildi") h += dugme("odendi", "Ödendi", "ikincil");
   h += dugme("yaz", IPHONE ? "Numarayı kopyala" : "Müşteriye yaz", "ikincil");
@@ -515,7 +516,20 @@ function musteriDegisikligiOnayli(t, d){
     "\n\nMüşteriyle konuşup bu değişikliği onayladıysanız Tamam'a basın. Yanlışlıkla değiştirdiyseniz İptal'e basın.");
 }
 
-async function kaydet(sessiz){
+// İki düğmeli soru penceresi (confirm'deki "İptal" yanlış anlaşılmasın diye).
+function sor(metin, evet, hayir){
+  return new Promise(coz => {
+    const p = document.createElement("div");
+    p.className = "perde"; p.style.zIndex = 40; p.style.alignItems = "center";
+    p.innerHTML = `<div style="background:#fff;border-radius:14px;padding:18px;max-width:420px;width:100%;box-shadow:0 10px 30px rgba(0,0,0,.25);">
+      <div style="white-space:pre-line;font-size:15px;line-height:1.45;margin-bottom:14px;">${esc(metin)}</div>
+      <div style="display:flex;flex-direction:column;gap:8px;"><button data-c="1">${esc(evet)}</button><button data-c="0" class="ikincil">${esc(hayir)}</button></div></div>`;
+    p.addEventListener("click", e => { const b = e.target.closest("[data-c]"); if(!b) return; p.remove(); coz(b.dataset.c === "1"); });
+    document.body.appendChild(p);
+  });
+}
+
+async function kaydet(sessiz, yazdiriliyor){
   const eksik = acik && $("a-sekil") ? teslimEksigi(formAlanlari()) : null;
   if(eksik){ bildir(eksik[1], true); const e = $(eksik[0]); if(e){ e.focus(); e.style.outline = "2px solid var(--err)"; } return false; }
   const d = degisenler();
@@ -529,7 +543,13 @@ async function kaydet(sessiz){
     return false;
   }
   talepGuncelle(c.talep); kirli = false;
-  if(!sessiz) bildir(c.talep.durum === "Değişti" ? "Kaydedildi. Fiş yeniden yazdırılmalı." : "Kaydedildi ✓");
+  // Yazdırılmış fişe giren bir alan değişti: küçük düzeltmede yeniden yazdırmak gerekmeyebilir, kullanıcıya sor.
+  if(!yazdiriliyor && t.durum !== "Değişti" && c.talep.durum === "Değişti"){
+    const yeniden = await sor("Bu talebin fişi daha önce yazdırılmıştı.\n\nYaptığınız değişiklik için fiş yeniden yazdırılsın mı?",
+      "Evet, yeniden yazdırılacak", "Hayır, gerek yok (küçük değişiklik)");
+    if(!yeniden && await durum("Yazdırıldı")){ if(!sessiz) bildir("Kaydedildi ✓ Fiş yeniden yazdırılmayacak."); return true; }
+  }
+  if(!sessiz) bildir(talepBul(acik).durum === "Değişti" ? "Kaydedildi. Fiş yeniden yazdırılmalı." : "Kaydedildi ✓");
   return true;
 }
 
@@ -609,7 +629,7 @@ async function eylem(e){
   try{
     if(e === "kaydet"){ ciz = await kaydet(); }
     else if(e === "yazdir"){
-      if(!(await kaydet(true))) return (ciz = false);
+      if(!(await kaydet(true, true))) return (ciz = false);
       const g = talepBul(acik);
       if(!g.fiyat){ if(!confirm("Fiyat yazılmamış. Yine de yazdırılsın mı?")) return; }
       if(!g.cikisSaati || !g.cikisYeri){ if(!confirm("Çıkış saati veya çıkış yeri boş. Yine de yazdırılsın mı?")) return; }
@@ -626,6 +646,10 @@ async function eylem(e){
       if(confirm(t.no + " iptal edilsin mi?" + basildi)) await durum("İptal");
     }
     else if(e === "geri"){ await durum(t.fiyat ? "Fiyat verildi" : "Yeni"); }
+    else if(e === "gerekyok"){
+      if(await sor(t.no + " için fiş yeniden yazdırılmayacak; durumu \"Yazdırıldı\"ya döner.\n\nEmin misiniz?", "Evet, yeniden yazdırmaya gerek yok", "Vazgeç"))
+        { if(await durum("Yazdırıldı")) bildir("Tamam ✓ Fiş yeniden yazdırılmayacak."); }
+    }
   }catch(_){ ciz = false; bildir("Bağlantı kurulamadı. Tekrar deneyin.", true); }
   finally{ if(ciz) yenidenCiz(); else dugmeler.forEach(b => b.disabled = false); }
 }
