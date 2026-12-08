@@ -856,13 +856,12 @@ let YENI_FOTO = [];
 function yeniAc(){
   YENI_FOTO = [];
   const bolgeler = VERI.teslimatlar.map(x => x.bolge).sort((a,b) => a.localeCompare(b,"tr"));
-  const yarin = (() => { const d = new Date(VERI.bugun+"T12:00:00"); d.setDate(d.getDate()+1); return d.toISOString().slice(0,10); })();
   $("yeni").innerHTML = `
     <div class="ayrinti-ust"><h2>Yeni talep</h2></div>
     <div class="ipucu" style="margin-bottom:12px;">Fiyatı WhatsApp'ta konuşup müşteri kabul ettikten sonra açın. Kaydedince müşteriye gidecek bilgi formu bağlantısı hazırlanır; adı, saati, iç malzemeyi, adresi ve ödemeyi müşteri o formda girer.</div>
     <div class="iki">
       <div class="satir"><label for="y-tel">Müşteri telefonu (boş geçilebilir)</label><input type="tel" id="y-tel" placeholder="05xx xxx xx xx"></div>
-      <div class="satir"><label for="y-tarih">Teslim tarihi</label><input type="date" id="y-tarih" min="${VERI.bugun}" value="${yarin}"></div>
+      <div class="satir"><label for="y-tarih">Teslim tarihi</label><input type="date" id="y-tarih" min="${VERI.bugun}" value=""></div>
     </div>
     <div class="iki">
       <div class="satir"><label for="y-kisi">Kişi sayısı</label><input type="number" id="y-kisi" min="1" max="500"></div>
@@ -900,6 +899,7 @@ async function yeniKaydet(){
     teslimatUcreti: adres ? sayiOku($("y-ucret").value) : null, tasarimNotu: $("y-not").value.trim(), fotolar: YENI_FOTO.slice() };
   // Telefon ve fiyat boş geçilebilir; yazıldıysa doğru olmalı.
   if(t.telefon && telWa(t.telefon).length !== 12) return bildir("Telefonu 05xx xxx xx xx biçiminde yazın (ya da boş bırakın).", true);
+  if(!t.teslimTarihi){ $("y-tarih").focus(); return bildir("Teslim tarihini seçin.", true); }
   if(!(Number(t.kisiSayisi) >= 1)) return bildir("Kişi sayısını yazın.", true);
   if(!adres && !t.alimNoktasi) return bildir("Alım noktasını seçin.", true);
   if(adres && !t.bolge) return bildir("İlçeyi seçin.", true);
