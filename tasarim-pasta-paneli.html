@@ -660,7 +660,12 @@ async function eylem(e){
   dugmeler.forEach(b => b.disabled = true);
   let ciz = true;   // kayıt başarısızsa formu yeniden çizme (kullanıcının yazdıkları kaybolmasın)
   try{
-    if(e === "kaydet"){ ciz = await kaydet(); }
+    if(e === "kaydet"){
+      // Kayıt birkaç saniye sürüyor: düğmede beklendiği belli olsun.
+      const k = $("a-eylemler").querySelector('[data-e="kaydet"]');
+      if(k) k.textContent = "Kaydediliyor…";
+      try{ ciz = await kaydet(); } finally{ if(k) k.textContent = "Kaydet"; }
+    }
     else if(e === "yazdir"){
       if(!(await kaydet(true, true))) return (ciz = false);
       const g = talepBul(acik);
