@@ -790,7 +790,8 @@ function fotografiBuyut(){
     // Değilse ekler altında küçük bir sırada (alanın en çok %32'si, 45 mm).
     const e = ekler.length ? sira(ekler, W, Math.min(H * 0.32, 45 * MM)) : 0;
     const kalan = H - (e ? e + GAP : 0);
-    const h = Math.max(0, Math.min(kalan, W / oran(ana)));
+    // Tek fotoğraf varsa alanın yarısı kadar yeterli (kullanıcı isteği: bu kadar büyük olmasın).
+    const h = Math.max(0, Math.min(kalan, W / oran(ana)) * (ekler.length ? 1 : 0.5));
     ana.style.height = h + "px"; ana.style.width = "auto"; ana.style.maxHeight = "none";
   });
   fis.setAttribute("style", eski);
