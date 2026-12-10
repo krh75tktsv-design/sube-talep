@@ -131,6 +131,10 @@ legend{ font-size:13px; font-weight:700; padding:0 6px; }
 #fis .yarim > .f-gorsel-dis{ flex:1 1 0; min-height:0; display:flex; gap:2.5mm; overflow:hidden; }
 .f-onemli{ flex:none; width:56mm; align-self:flex-start; max-height:100%; overflow:hidden; box-sizing:border-box;
   border:2.5px solid #d00; padding:2mm 2.6mm; font-size:13pt; font-weight:700; line-height:1.35; white-space:pre-line; color:#000; }
+/* Sipariş fişinde not kutusu pasta bilgisinin yanında, iki kutu yarı yarıya */
+.f-pasta-sira{ display:grid; grid-template-columns:1fr 1fr; gap:2mm; align-items:stretch; }
+#fis .f-onemli.f-onemli-kucuk{ width:auto; max-height:none; align-self:stretch; font-size:10pt; padding:1.2mm 2.4mm; line-height:1.3; }
+#fis .f-onemli.f-onemli-kucuk b{ font-size:13pt; margin-bottom:0.8mm; }
 .f-onemli b{ display:block; color:#d00; font-size:22pt; font-weight:900; line-height:1.1; margin-bottom:1.5mm; letter-spacing:.02em; }
 @media print{ .f-onemli, .f-onemli b{ -webkit-print-color-adjust:exact; print-color-adjust:exact; } }
 .f-gorsel img{ display:block; object-fit:contain; object-position:left top; max-width:100%; }
@@ -349,7 +353,7 @@ const ALAN = {   // form alanı id → talep alanı
   "a-ad":"ad", "a-tel":"telefon", "a-tarih":"teslimTarihi", "a-saat":"teslimSaati", "a-kisi":"kisiSayisi", "a-ic":"icMalzeme",
   "a-sekil":"teslimSekli", "a-alim":"alimNoktasi", "a-bolge":"bolge", "a-adres":"adres", "a-ucret":"teslimatUcreti", "a-odeme":"odeme",
   "a-yazi":"pastaYazisi", "a-not":"tasarimNotu", "a-ek":"ekIstek", "a-rez":"rezervasyonAdi", "a-alerji":"alerji", "a-fatura":"faturaSubesi", "a-fiyat":"fiyat", "a-cikis-saat":"cikisSaati", "a-cikis-yer":"cikisYeri",
-  "a-degisiklik":"tasarimDegisikligi", "a-ekip":"ekipNotu",
+  "a-ekip":"ekipNotu",
 };
 const SAYI_ALAN = ["kisiSayisi", "teslimatUcreti", "fiyat"];
 
@@ -390,10 +394,8 @@ async function ac(no){
         <div class="satir"><label for="a-cikis-yer">Çıkış yeri</label><select id="a-cikis-yer">${secenek(VERI.cikisYerleri, t.cikisYeri, "—")}</select></div>
       </div>
       <div class="satir" style="max-width:320px;"><label for="a-fatura">Fatura edilecek şube</label><select id="a-fatura">${secenek(VERI.faturaSubeleri || VERI.alimNoktalari, t.faturaSubesi || faturaKuraliPanel(t), "—")}</select></div>
-      <div class="iki">
-        <div class="satir"><label for="a-degisiklik">Tasarım değişikliği (ör. "Gemi yok")</label><textarea id="a-degisiklik">${esc(t.tasarimDegisikligi)}</textarea></div>
-        <div class="satir"><label for="a-ekip">Cengiz Ustaya Not (üretim fişinde "ÖNEMLİ" kutusunda çıkar)</label><textarea id="a-ekip">${esc(t.ekipNotu)}</textarea></div>
-      </div>
+      <!-- "Tasarım değişikliği" alanı kaldırıldı (kullanıcı isteği); eski kayıtlardaki değer fişte basılmaya devam eder. -->
+      <div class="satir"><label for="a-ekip">Cengiz Ustaya Not</label><textarea id="a-ekip">${esc(t.ekipNotu)}</textarea></div>
     </fieldset></div>
     <div class="toplam" id="a-toplam"></div>
     <fieldset><legend>Müşteri</legend>
@@ -755,7 +757,7 @@ async function fisYazdir(t){
         ${adres && t.teslimatUcreti && t.fiyat ? `<div class="f-toplam">Toplam: ${esc(tl(Number(t.fiyat) + Number(t.teslimatUcreti)))}</div>` : ""}
         <div class="f-odeme">Ödeme: ${esc(t.odeme)}</div>
       </div>
-    ${ortak.pasta}${ortak.alerji}${ortak.tasarim}
+    ${t.ekipNotu ? `<div class="f-pasta-sira">${ortak.pasta}<div class="f-kutu f-onemli f-onemli-kucuk"><b>ÖNEMLİ !!!</b>${esc(t.ekipNotu)}</div></div>` : ortak.pasta}${ortak.alerji}${ortak.tasarim}
     ${ortak.foto}
     <div class="f-alt"><span>Talep ${esc(t.no)}</span><span>Yazdırıldı: ${esc(simdi)} · ${esc(oturum.ad)}</span></div>
   </div>`;
