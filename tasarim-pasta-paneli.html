@@ -122,14 +122,22 @@ legend{ font-size:13px; font-weight:700; padding:0 6px; }
 .f-kutu{ border:1.3px solid #333; padding:1.6mm 2.4mm; }
 .f-ust .f-kutu{ text-align:center; font-weight:800; font-size:11pt; line-height:1.2; display:flex; flex-direction:column; justify-content:center; padding:1mm 1.5mm; }
 .f-ust small,.f-kutu small{ display:block; font-size:7.5pt; font-weight:600; color:#444; }
+/* En üstteki gün / şube / çıkış saati kutularında yazılar kırmızı (kullanıcı isteği) */
+#fis .f-ust .f-kutu, #fis .f-ust .f-kutu small{ color:#d00; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
 .f-teslim{ font-weight:800; font-size:11pt; padding:1.2mm 2.4mm; }
 /* Fotoğraf alanı: yarımın kalan yüksekliğini alır (boyutları fotografiBuyut ayarlar). */
-#fis .yarim > .f-gorsel{ flex:1 1 0; min-height:0; overflow:hidden; display:flex; flex-direction:column; align-items:flex-start; gap:2mm; }
+#fis .yarim > .f-gorsel, #fis .f-gorsel-dis > .f-gorsel{ flex:1 1 0; min-height:0; min-width:0; overflow:hidden; display:flex; flex-direction:column; align-items:flex-start; gap:2mm; }
+/* Üretim: Cengiz Ustaya Not varsa fotoğrafın yanında kırmızı ÖNEMLİ kutusu */
+#fis .yarim > .f-gorsel-dis{ flex:1 1 0; min-height:0; display:flex; gap:2.5mm; overflow:hidden; }
+.f-onemli{ flex:none; width:56mm; align-self:flex-start; max-height:100%; overflow:hidden; box-sizing:border-box;
+  border:2.5px solid #d00; padding:2mm 2.6mm; font-size:13pt; font-weight:700; line-height:1.35; white-space:pre-line; color:#000; }
+.f-onemli b{ display:block; color:#d00; font-size:22pt; font-weight:900; line-height:1.1; margin-bottom:1.5mm; letter-spacing:.02em; }
+@media print{ .f-onemli, .f-onemli b{ -webkit-print-color-adjust:exact; print-color-adjust:exact; } }
 .f-gorsel img{ display:block; object-fit:contain; object-position:left top; max-width:100%; }
 .f-gorsel .f-ana{ max-height:100%; }
 .f-satir{ display:flex; gap:2mm; align-items:flex-start; }
 .f-satir img{ flex:none; width:auto; }
-#fis .yarim > .f-gorsel.yan{ flex-direction:row; }
+#fis .f-gorsel.yan{ flex-direction:row; }
 .f-gorsel.yan .f-ekler{ flex-direction:column; }
 /* Müşteri kutusu punto: bilgiler 12, fiyat 8,5, teslimat 8,5, toplam 12, ödeme 11 (kullanıcı ayarı) */
 .f-musteri{ text-align:center; font-weight:700; font-size:12pt; line-height:1.3; padding:1.4mm 2.4mm; }
@@ -356,8 +364,10 @@ function icAlani(deger){
   return `<select id="a-ic">${secenek(VERI.icMalzemeler, ozel ? "" : deger, "—")}<option value="${IC_DIGER}"${ozel ? " selected" : ""}>Diğer (elle yaz)…</option></select>
     <input type="text" id="a-ic-ozel" maxlength="80" placeholder="Özel içeriği yazın" value="${ozel ? esc(deger) : ""}" class="${ozel ? "" : "gizli"}" style="margin-top:6px;">`;
 }
+// Üretimden çıkış yalnızca bu saatlerde (kullanıcı isteği). Eski kayıttaki farklı saat listede ayrıca görünür, kaybolmaz.
+const CIKIS_SAATLERI = ["08:00", "10:00", "12:00", "14:30"];
 function saatler(secili){
-  const l = []; for(let d = 6*60; d <= 22*60; d += 15) l.push(String(Math.floor(d/60)).padStart(2,"0")+":"+String(d%60).padStart(2,"0"));
+  const l = []; for(let d = 8*60+30; d <= 16*60+30; d += 30) l.push(String(Math.floor(d/60)).padStart(2,"0")+":"+String(d%60).padStart(2,"0"));
   return secenek(l, secili, "—");
 }
 
@@ -376,13 +386,13 @@ async function ac(no){
     <div class="ekip"><fieldset><legend>Ekip</legend>
       <div class="uc">
         <div class="satir"><label for="a-fiyat">Pasta fiyatı (TL)</label><input type="text" id="a-fiyat" inputmode="decimal" value="${t.fiyat ?? ""}"></div>
-        <div class="satir"><label for="a-cikis-saat">Üretimden çıkış saati</label><select id="a-cikis-saat">${saatler(t.cikisSaati)}</select></div>
+        <div class="satir"><label for="a-cikis-saat">Üretimden çıkış saati</label><select id="a-cikis-saat">${secenek(CIKIS_SAATLERI, t.cikisSaati, "—")}</select></div>
         <div class="satir"><label for="a-cikis-yer">Çıkış yeri</label><select id="a-cikis-yer">${secenek(VERI.cikisYerleri, t.cikisYeri, "—")}</select></div>
       </div>
       <div class="satir" style="max-width:320px;"><label for="a-fatura">Fatura edilecek şube</label><select id="a-fatura">${secenek(VERI.faturaSubeleri || VERI.alimNoktalari, t.faturaSubesi || faturaKuraliPanel(t), "—")}</select></div>
       <div class="iki">
         <div class="satir"><label for="a-degisiklik">Tasarım değişikliği (ör. "Gemi yok")</label><textarea id="a-degisiklik">${esc(t.tasarimDegisikligi)}</textarea></div>
-        <div class="satir"><label for="a-ekip">Ekip notu (fişe basılmaz)</label><textarea id="a-ekip">${esc(t.ekipNotu)}</textarea></div>
+        <div class="satir"><label for="a-ekip">Cengiz Ustaya Not (üretim fişinde "ÖNEMLİ" kutusunda çıkar)</label><textarea id="a-ekip">${esc(t.ekipNotu)}</textarea></div>
       </div>
     </fieldset></div>
     <div class="toplam" id="a-toplam"></div>
@@ -719,7 +729,7 @@ async function fisYazdir(t){
     // Sipariş fişindeki DEĞİŞTİ kutusunda tasarımla ilgili satırlar gösterilmez (onlar üretimin işi).
     degisti: (() => {
       if(!degisti) return "";
-      const satirlar = String(t.degisiklik || "").split("\n").filter(x => x && !/^(Tasarım değişikliği|Tasarım notu|Pasta yazısı|Alerji)/.test(x));
+      const satirlar = String(t.degisiklik || "").split("\n").filter(x => x && !/^(Tasarım değişikliği|Tasarım notu|Pasta yazısı|Alerji|Cengiz Ustaya Not)/.test(x));   // not değişikliği fişe yazılmaz (kullanıcı isteği)
       return satirlar.length ? `<div class="f-degisti"><b>DEĞİŞTİ<br>${esc(simdi)}</b><span>${esc(satirlar.join("\n"))}</span></div>` : "";
     })(),
     ust: `<div class="f-ust">
@@ -754,8 +764,10 @@ async function fisYazdir(t){
     <div class="f-baslik"><span>ÜRETİM</span><span>Talep ${esc(t.no)}</span></div>
     ${ortak.ust}${ortak.teslim}
     ${ortak.pasta}${ortak.alerji}   <!-- tasarım notu kutusu üretim fişinde yok (kullanıcı isteği) -->
+    ${t.ekipNotu ? '<div class="f-gorsel-dis">' : ""}
     <div class="f-gorsel">${uretimFoto[0] ? `<img class="f-ana" src="${uretimFoto[0]}" alt="">` : ""}
       ${uretimFoto.length > 1 ? `<div class="f-satir f-ekler">${uretimFoto.slice(1).map(x => `<img src="${x}" alt="">`).join("")}</div>` : ""}</div>
+    ${t.ekipNotu ? `<div class="f-kutu f-onemli"><b>ÖNEMLİ !!!</b>${esc(t.ekipNotu)}</div></div>` : ""}
     <div class="f-kutu f-fatura"><b>Fatura edilecek şube:</b> ${esc(t.faturaSubesi || faturaKuraliPanel(t))}</div>
     <div class="f-alt"><span>Talep ${esc(t.no)}</span><span>Yazdırıldı: ${esc(simdi)}</span></div>
   </div>`;
@@ -798,6 +810,14 @@ function fotografiBuyut(){
     // Tek fotoğraf varsa alanın yarısı kadar yeterli (kullanıcı isteği: bu kadar büyük olmasın).
     const h = Math.max(0, Math.min(kalan, W / oran(ana)) * (ekler.length ? 1 : 0.5));
     ana.style.height = h + "px"; ana.style.width = "auto"; ana.style.maxHeight = "none";
+  });
+  // ÖNEMLİ kutusu fotoğrafın hemen yanına yaslansın: fotoğraf alanını fotoğraf genişliğine indir, kutu kalan yeri alsın.
+  fis.querySelectorAll(".f-gorsel-dis").forEach(d => {
+    const g = d.querySelector(".f-gorsel"), imgs = Array.from(g.querySelectorAll("img"));
+    const sol = g.getBoundingClientRect().left, w = imgs.length ? Math.max.apply(null, imgs.map(i => i.getBoundingClientRect().right - sol)) : 0;
+    if(!imgs.length) g.style.display = "none";   // fotoğraf yoksa kutu sola yaslanır
+    g.style.flex = "none"; g.style.width = Math.ceil(w) + "px";
+    const k = d.querySelector(".f-onemli"); k.style.flex = "1 1 auto"; k.style.width = "auto"; k.style.minWidth = 56 * MM + "px";
   });
   fis.setAttribute("style", eski);
 

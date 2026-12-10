@@ -42,9 +42,10 @@ const FIS_ALANLARI = {
   pastaYazisi: "Pasta yazısı", tasarimNotu: "Tasarım notu", ekIstek: "Ek istek", rezervasyonAdi: "Rezervasyon adı", alerji: "Alerji / özel beslenme", faturaSubesi: "Fatura şubesi", fiyat: "Fiyat",
   teslimatUcreti: "Teslimat ücreti", odeme: "Ödeme", cikisSaati: "Çıkış saati", cikisYeri: "Çıkış yeri",
   tasarimDegisikligi: "Tasarım değişikliği",
+  ekipNotu: "Cengiz Ustaya Not",   // üretim fişinde ÖNEMLİ kutusunda basılır; değişince sipariş "Değişti" olur
 };
-// Ekibin panelde düzeltebileceği alanlar (fişe basılanlar + ekip notu).
-const DUZENLENEBILIR = Object.keys(FIS_ALANLARI).concat(["ekipNotu"]);
+// Ekibin panelde düzeltebileceği alanlar (fişe basılanların hepsi; Cengiz Ustaya Not da artık fişe basılıyor).
+const DUZENLENEBILIR = Object.keys(FIS_ALANLARI);
 
 // Sekme adı → [sütun başlığı, alan adı, tür]. Tür: m=metin, s=sayı, t=tarih (yyyy-MM-dd), b=evet/hayır
 const SEKMELER = {
@@ -611,7 +612,7 @@ function foto(id) {
 function degerMetni(alan, v) {
   if (v === null || v === undefined || v === "") return "—";
   if (alan === "teslimSekli") return v === "adres" ? "Adrese" : (v === "mekan" ? "Mekâna" : "Şubeden");
-  return String(v);
+  return String(v).replace(/\s*\n\s*/g, " / ");   // çok satırlı not, değişiklik listesinde tek satır kalsın
 }
 
 function talepKaydet(kisi, no, surum, alanlar) {
