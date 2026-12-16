@@ -67,7 +67,8 @@ const SEKMELER = {
     ["UretimdeGizli", "uretimdeGizli", "m"],                           // üretim fişine basılmayacak fotoğraflar (virgüllü id)
     ["OdemeAlindi", "odemeAlindi", "m"],                               // "2026-12-16 10:30 · Ad": ödeme alındı (teslimden önce de olabilir); boşsa bekliyor
   ],
-  Kisiler: [["Ad", "ad", "m"], ["PIN", "pin", "m"], ["Aktif", "aktif", "b"]],
+  // Yetki: "Yönetici" (boş da yönetici sayılır) ya da "Görüntüleme" (yalnızca bakar, hiçbir şeyi değiştiremez).
+  Kisiler: [["Ad", "ad", "m"], ["PIN", "pin", "m"], ["Aktif", "aktif", "b"], ["Yetki", "yetki", "m"]],
   Ayarlar: [["Anahtar", "anahtar", "m"], ["Deger", "deger", "m"], ["Aciklama", "aciklama", "m"]],
   IcMalzeme: [["Ad", "ad", "m"], ["Aktif", "aktif", "b"]],
   Teslimat: [["Bolge", "bolge", "m"], ["Ucret", "ucret", "s"], ["Aktif", "aktif", "b"]],
@@ -163,12 +164,15 @@ function doPost(e) {
     const sonuc = dogrula(v.ad, v.pin);
     if (sonuc.kilitli) return json({ ok: false, hata: "Çok fazla hatalı deneme. " + KILIT_DAKIKA + " dakika sonra tekrar deneyin.", yenidenGiris: true });
     const kisi = sonuc.kisi;
-    if (v.islem === "giris") return json(kisi ? { ok: true, kisi: { ad: kisi.ad } } : { ok: false, hata: "Ad veya PIN hatalı." });
+    if (v.islem === "giris") return json(kisi ? { ok: true, kisi: { ad: kisi.ad, yetki: yetkiAdi(kisi) } } : { ok: false, hata: "Ad veya PIN hatalı." });
     if (!kisi) return json({ ok: false, hata: "Oturum geçersiz. Yeniden giriş yapın.", yenidenGiris: true });
 
     if (v.islem === "veri") return json(veriPaketi(kisi));
     if (v.islem === "foto") return json(foto(String(v.id || "")));
     if (v.islem === "kucukFotolar") return json(kucukFotolar(v.idler));
+    // Görüntüleme yetkisi: yalnızca okuma ve kendi PIN'ini değiştirme.
+    if (yetkiAdi(kisi) === "Görüntüleme" && v.islem !== "pinDegistir")
+      return json({ ok: false, hata: "Görüntüleme yetkiniz var; değişiklik yapamazsınız." });
 
     const kilit = LockService.getScriptLock();
     kilit.waitLock(20000);
@@ -565,6 +569,11 @@ function kisiler() {
     .map(function (k) { k.pin = String(k.pin || ""); return k; });
 }
 
+// Kisiler › Yetki: "Görüntüleme" (ya da "gör…" ile başlayan) salt okunur; boş ve diğer her şey Yönetici.
+function yetkiAdi(k) {
+  return String((k && k.yetki) || "").trim().toLocaleLowerCase("tr").indexOf("gör") === 0 ? "Görüntüleme" : "Yönetici";
+}
+
 function dogrula(ad, pin) {
   if (!ad || !pin) return { kisi: null };
   ad = String(ad).trim();
@@ -610,7 +619,7 @@ function veriPaketi(kisi) {
   });
   const talepler = satirlar.map(disTalep);
   return {
-    ok: true, kisi: { ad: kisi.ad }, bugun: bugunStr(), simdi: simdiStr(), talepler: talepler,
+    ok: true, kisi: { ad: kisi.ad, yetki: yetkiAdi(kisi) }, bugun: bugunStr(), simdi: simdiStr(), talepler: talepler,
     durumlar: DURUMLAR, alimNoktalari: ALIM_NOKTALARI, faturaSubeleri: ALIM_NOKTALARI, cikisYerleri: CIKIS_YERLERI, odemeler: ODEMELER,
     icMalzemeler: icMalzemeler(), teslimatlar: teslimatlar(), fisAlanlari: FIS_ALANLARI,
     ayar: { iban: ay.iban || "", hesapAdi: ay.hesapAdi || "" },

@@ -78,6 +78,8 @@ button:disabled{ opacity:.5; cursor:default; }
 .e-Nişantaşı{ background:#7c3aed; } .e-Fulya{ background:#0d9488; } .e-Maslak{ background:#ea580c; }
 .e-Atölye,.e-Kireçburnu{ background:#64748b; }
 .e-ilce{ background:var(--mavi-soft); color:var(--mavi); }
+/* Görüntüleme yetkisi: düzenleme düğmeleri gizli */
+.salt-okunur #btn-yeni, .salt-okunur .fk-ara button, .salt-okunur .foto-sira label.yer{ display:none !important; }
 .e-odendi{ background:#16a34a; color:#fff; }
 .e-bekliyor{ background:#f59e0b; color:#111; }
 .e-odeme{ background:transparent; color:var(--text); border:1.5px solid var(--text-2); }
@@ -279,6 +281,7 @@ async function veriYukle(sessiz){
     VERI = c;
     $("giris-kart").classList.add("gizli"); $("ana").classList.remove("gizli"); $("ust").classList.remove("gizli");
     $("kim").textContent = c.kisi.ad;
+    document.body.classList.toggle("salt-okunur", saltOkunur());
     listeCiz();
     return true;
   }catch(_){ if(!sessiz) bildir("Bağlantı kurulamadı.", true); return false; }
@@ -286,6 +289,8 @@ async function veriYukle(sessiz){
 
 // ————————————————————— liste
 
+// Görüntüleme yetkisi (e-tablo Kisiler › Yetki): bakar, hiçbir şeyi değiştiremez. Sunucu da engeller.
+const saltOkunur = () => !!(VERI && VERI.kisi && VERI.kisi.yetki === "Görüntüleme");
 function talepBul(no){ return (VERI && VERI.talepler || []).find(t => t.no === no); }
 
 // Teslim tarihi geçmiş ve onaylanmamış (fiyat sorup dönmeyen) talepler "Aktif"te görünmez; "Tümü"nde durur.
@@ -487,11 +492,15 @@ async function ac(no){
     <div class="eylemler" id="a-eylemler"></div>`;
   sekilGoster(true);
   toplamGoster();
+  if(saltOkunur()){
+    $("ayrinti").querySelectorAll("input, select, textarea").forEach(x => x.disabled = true);
+    $("a-fotolar").insertAdjacentHTML("beforebegin", '<div class="uyari">Görüntüleme yetkiniz var; bu talepte değişiklik yapamazsınız.</div>');
+  }
   eylemleriCiz();
   $("perde").classList.remove("gizli");
   document.body.style.overflow = "hidden";
 
-  api("inceliyorum", { no }).then(c => {
+  if(!saltOkunur()) api("inceliyorum", { no }).then(c => {
     if(c && c.ok && c.bakan && acik === no) $("a-bakan").innerHTML = `<div class="uyari">${esc(c.bakan.ad)} da bu talebe bakıyor (${esc(c.bakan.zaman.slice(11,16))}). Aynı müşteriye iki kez yazmayın.</div>`;
   }).catch(() => {});
   for(const id of t.fotolar){
@@ -580,6 +589,7 @@ function degisenler(){
 function eylemleriCiz(){
   const t = talepBul(acik), d = t.durum;
   const dugme = (eylem, yazi, sinif) => `<button data-e="${eylem}" class="${sinif || ""}">${yazi}</button>`;
+  if(saltOkunur()){ $("a-eylemler").innerHTML = '<span class="bosluk"></span>' + dugme("kapat", "Kapat", "ikincil"); return; }
   let h = dugme("kaydet", "Kaydet");
   // iPhone'da bağlantı çoğu zaman kişisel WhatsApp'ı açtığı için ana yol kopyala-yapıştır.
   if(!t.onayZamani && KAPALI.indexOf(d) < 0){
