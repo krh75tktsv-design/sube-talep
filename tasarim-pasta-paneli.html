@@ -87,6 +87,7 @@ button:disabled{ opacity:.5; cursor:default; }
 .foto-sira .fk-ara button{ padding:3px 8px; font-size:12px; }
 .foto-sira .fk-ara label{ display:flex; gap:3px; align-items:center; margin:0; font-size:12px; font-weight:600; cursor:pointer; }
 .foto-sira .fk-ara input{ width:auto; margin:0; }
+.foto-sira .fk-ara .foto-sil{ color:var(--err); }
 .foto-sira img,.foto-sira .yer{ height:150px; border-radius:10px; display:block; border:1px solid var(--line); }
 .foto-sira .yer{ width:150px; display:flex; align-items:center; justify-content:center; color:var(--text-2); font-size:13px; background:var(--bg); }
 fieldset{ border:1px solid var(--line); border-radius:12px; padding:12px 12px 2px; margin:0 0 14px; }
@@ -319,9 +320,9 @@ function listeCiz(){
       html += `<div class="gun">${esc(baslik)}</div>`;
     }
     const nerede = adresliMi(t.teslimSekli) ? (t.teslimSekli === "mekan" ? "Mekâna · " : "Adrese · ") + t.bolge : "Şubeden · " + t.alimNoktasi;
-    const ilk = t.fotolar[0];
+    const ilk = t.fotolar[0], kv = ilk && (KUCUK[ilk] || FOTO[ilk]);
     html += `<div class="talep" data-no="${esc(t.no)}">
-      ${ilk && FOTO[ilk] ? `<img class="kucuk-foto" src="${FOTO[ilk]}" alt="">` : `<div class="kucuk-foto" data-foto="${esc(ilk || "")}"></div>`}
+      ${kv ? `<img class="kucuk-foto" src="${kv}" alt="">` : `<div class="kucuk-foto" data-foto="${esc(ilk || "")}"></div>`}
       <div><div class="ust">${t.teslimSaati ? esc(t.teslimSaati) + " · " : ""}${esc(kimlik(t))}</div>
         <div class="alt">${esc(t.no)} · ${esc(t.kisiSayisi)} kişilik ${esc(t.icMalzeme)} · ${esc(nerede)}</div></div>
       <div class="sag">${alerjiVar(t) ? '<span class="rozet r-Değişti" title="Alerji / özel beslenme">⚠ Alerji</span> ' : ""}${!t.fiyat && KAPALI.indexOf(t.durum) < 0 ? '<span class="rozet r-Değişti">Fiyat yok</span> ' : ""}<span class="rozet ${rozetSinif(t.durum)}">${esc(t.durum)}</span>
@@ -332,14 +333,30 @@ function listeCiz(){
   kucukFotolariYukle();
 }
 
-// Listedeki küçük fotoğrafları sırayla, en çok 6 tane getir (her biri bir istek).
+// Listedeki küçük fotoğraflar: önce telefonda saklananlar, eksikler sunucudan tek istekte (20'şerli) küçük hâliyle gelir.
+// Telefonda saklandığı için panel bir sonraki açılışta fotoğrafları beklemeden gösterir.
+const KUCUK = {}, KUCUK_ANAHTAR = "tp-kucuk-foto", KUCUK_EN_COK = 150;
+try{ const k = JSON.parse(localStorage.getItem(KUCUK_ANAHTAR) || "{}"); Object.keys(k).forEach(id => KUCUK[id] = k[id]); }catch(_){}
+function kucukSakla(){
+  const ids = Object.keys(KUCUK);
+  if(ids.length > KUCUK_EN_COK) ids.slice(0, ids.length - KUCUK_EN_COK).forEach(id => delete KUCUK[id]);   // en eskiler atılır
+  try{ localStorage.setItem(KUCUK_ANAHTAR, JSON.stringify(KUCUK)); }catch(_){}
+}
+let eskiSunucu = false;   // sunucu "kucukFotolar"ı bilmiyorsa (Apps Script dağıtılmadıysa) eski yönteme dön
 async function kucukFotolariYukle(){
-  const bekleyen = Array.from(document.querySelectorAll(".kucuk-foto[data-foto]")).filter(x => x.dataset.foto).slice(0, 6);
-  for(const el of bekleyen){
-    const id = el.dataset.foto;
-    const veri = await fotoGetir(id);
-    if(veri && el.isConnected){ const img = document.createElement("img"); img.className = "kucuk-foto"; img.src = veri; el.replaceWith(img); }
+  const yerler = Array.from(document.querySelectorAll(".kucuk-foto[data-foto]")).filter(x => x.dataset.foto);
+  const koy = (id, veri) => yerler.filter(el => el.dataset.foto === id && el.isConnected).forEach(el => {
+    const img = document.createElement("img"); img.className = "kucuk-foto"; img.src = veri; el.replaceWith(img); });
+  const eksik = [...new Set(yerler.map(x => x.dataset.foto))].filter(id => { const v = KUCUK[id] || FOTO[id]; if(v) koy(id, v); return !v; });
+  for(let i = 0; i < eksik.length && !eskiSunucu; i += 20){
+    try{
+      const c = await api("kucukFotolar", { idler: eksik.slice(i, i + 20) });
+      if(!c.ok){ eskiSunucu = true; break; }
+      Object.keys(c.fotolar || {}).forEach(id => { KUCUK[id] = c.fotolar[id]; koy(id, c.fotolar[id]); });
+      kucukSakla();
+    }catch(_){ return; }
   }
+  if(eskiSunucu) for(const id of eksik.slice(0, 6)){ const v = await fotoGetir(id); if(v) koy(id, v); }
 }
 async function fotoGetir(id){
   if(FOTO[id]) return FOTO[id];
@@ -452,7 +469,8 @@ function fotoSirasiHtml(t){
   return t.fotolar.map((id, i) => `<div class="fk${gizli.indexOf(id) >= 0 ? " gizli-uretim" : ""}">
       <a data-foto-ac="${esc(id)}" href="#">${FOTO[id] ? `<img src="${FOTO[id]}" alt="">` : `<div class="yer" data-buyuk="${esc(id)}">Yükleniyor…</div>`}</a>
       <div class="fk-ara">${i > 0 ? `<button type="button" class="ikincil" data-foto-one="${i}" title="Fişte daha önce basılsın">◀ Öne al</button>` : (cok ? `<span>Ana fotoğraf</span>` : "")}
-        <label title="İşareti kaldırırsanız bu fotoğraf üretim fişine basılmaz"><input type="checkbox" data-foto-uretim="${esc(id)}"${gizli.indexOf(id) >= 0 ? "" : " checked"}> Üretimde</label></div>
+        <label title="İşareti kaldırırsanız bu fotoğraf üretim fişine basılmaz"><input type="checkbox" data-foto-uretim="${esc(id)}"${gizli.indexOf(id) >= 0 ? "" : " checked"}> Üretimde</label>
+        <button type="button" class="ikincil foto-sil" data-foto-sil="${esc(id)}" title="Bu fotoğrafı talepten sil">Sil</button></div>
     </div>`).join("")
     + (t.fotolar.length < 3 ? `<label class="yer" style="cursor:pointer;">＋ Fotoğraf ekle<input type="file" id="a-foto-ekle" accept="image/*" multiple style="display:none"></label>` : "");
 }
@@ -467,6 +485,21 @@ async function fotoDuzenKaydet(t, fotolar, gizli){
     talepGuncelle(Object.assign({}, eski, { fotolar: c.talep.fotolar, uretimdeGizli: c.talep.uretimdeGizli }));
     bildir("Fotoğraf düzeni kaydedildi ✓");
   }catch(err){ bildir(err.message || "Kaydedilemedi.", true); }
+  if(acik === no){ $("a-fotolar").innerHTML = fotoSirasiHtml(talepBul(no)); listeCiz(); }
+}
+
+async function fotografSil(id){
+  const t = talepBul(acik), no = t.no, sira = t.fotolar.indexOf(id) + 1;
+  if(!(await sor(no + " talebinden " + sira + ". fotoğraf silinsin mi?" + (Number(t.baskiSayisi) > 0 ? "\n\nFiş daha önce yazdırılmıştı; atölyedeki kâğıtta bu fotoğraf hâlâ var." : ""),
+    "Evet, sil", "Vazgeç"))) return;
+  try{
+    const c = await api("fotoSil", { no, id });
+    if(!c.ok) throw new Error(c.hata);
+    const eski = talepBul(no);
+    talepGuncelle(Object.assign({}, eski, { fotolar: c.talep.fotolar, uretimdeGizli: c.talep.uretimdeGizli }));
+    delete FOTO[id];
+    bildir("Fotoğraf silindi ✓");
+  }catch(err){ bildir(err.message || "Silinemedi.", true); }
   if(acik === no){ $("a-fotolar").innerHTML = fotoSirasiHtml(talepBul(no)); listeCiz(); }
 }
 
@@ -566,9 +599,9 @@ function sor(metin, evet, hayir){
   return new Promise(coz => {
     const p = document.createElement("div");
     p.className = "perde"; p.style.zIndex = 40; p.style.alignItems = "center";
-    p.innerHTML = `<div style="background:#fff;border-radius:14px;padding:18px;max-width:420px;width:100%;box-shadow:0 10px 30px rgba(0,0,0,.25);">
+    p.innerHTML = `<div style="background:#fff;color:#111;border-radius:14px;padding:18px;max-width:420px;width:100%;box-shadow:0 10px 30px rgba(0,0,0,.25);">
       <div style="white-space:pre-line;font-size:15px;line-height:1.45;margin-bottom:14px;">${esc(metin)}</div>
-      <div style="display:flex;flex-direction:column;gap:8px;"><button data-c="1">${esc(evet)}</button><button data-c="0" class="ikincil">${esc(hayir)}</button></div></div>`;
+      <div style="display:flex;flex-direction:column;gap:8px;"><button data-c="1">${esc(evet)}</button><button data-c="0" class="ikincil" style="background:#fff;color:#111;border-color:#bbb;">${esc(hayir)}</button></div></div>`;
     p.addEventListener("click", e => { const b = e.target.closest("[data-c]"); if(!b) return; p.remove(); coz(b.dataset.c === "1"); });
     document.body.appendChild(p);
   });
@@ -985,6 +1018,8 @@ $("perde").addEventListener("click", e => {
   const one = e.target.closest("[data-foto-one]");
   if(one){ const t = talepBul(acik), i = Number(one.dataset.fotoOne), f = t.fotolar.slice(); [f[i - 1], f[i]] = [f[i], f[i - 1]];
     return fotoDuzenKaydet(t, f, (t.uretimdeGizli || []).slice()); }
+  const sil = e.target.closest("[data-foto-sil]");
+  if(sil) return fotografSil(sil.dataset.fotoSil);
   const a = e.target.closest("[data-foto-ac]");
   if(a){ e.preventDefault(); const v = FOTO[a.dataset.fotoAc]; if(v){ const w = window.open(); if(w) w.document.write(`<img src="${v}" style="max-width:100%">`); } }
 });

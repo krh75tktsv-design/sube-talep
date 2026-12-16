@@ -167,6 +167,7 @@ function doPost(e) {
 
     if (v.islem === "veri") return json(veriPaketi(kisi));
     if (v.islem === "foto") return json(foto(String(v.id || "")));
+    if (v.islem === "kucukFotolar") return json(kucukFotolar(v.idler));
 
     const kilit = LockService.getScriptLock();
     kilit.waitLock(20000);
@@ -179,6 +180,7 @@ function doPost(e) {
         case "talepOlustur":  return json(talepOlustur(kisi, v.talep || {}));
         case "fotoEkle":      return json(fotoEkle(kisi, String(v.no || ""), v.fotolar));
         case "fotoDuzen":     return json(fotoDuzen(kisi, String(v.no || ""), v.fotolar, v.gizli));
+        case "fotoSil":       return json(fotoSil(kisi, String(v.no || ""), String(v.id || "")));
         case "pinDegistir":   return json(pinDegistir(kisi, String(v.yeniPin || "")));
         default:              return json({ ok: false, hata: "Bilinmeyen işlem: " + v.islem });
       }
@@ -442,6 +444,20 @@ function fotoDuzen(kisi, no, fotolar, gizli) {
   return { ok: true, talep: disTalep(r) };
 }
 
+// Ekip bir fotoğrafı talepten çıkarır. Dosya Drive'da çöp kutusuna gider (30 gün içinde geri alınabilir).
+// fotoDuzen gibi SonDegisiklik'e dokunmaz, "Değişti" saymaz.
+function fotoSil(kisi, no, id) {
+  const r = bul(no);
+  if (!r) return { ok: false, hata: "Talep bulunamadı." };
+  const mevcut = r.fotolar ? String(r.fotolar).split(",").filter(String) : [];
+  if (!id || mevcut.indexOf(id) < 0) return { ok: false, hata: "Fotoğraf bu arada değişmiş. Yenile'ye basıp tekrar deneyin." };
+  r.fotolar = mevcut.filter(function (x) { return x !== id; }).join(",");
+  r.uretimdeGizli = String(r.uretimdeGizli || "").split(",").filter(function (x) { return x && x !== id; }).join(",");
+  satirYaz("Talepler", r._satir, r);
+  try { DriveApp.getFileById(id).setTrashed(true); } catch (e) { /* dosya yoksa da talepten çıkarılmış olur */ }
+  return { ok: true, talep: disTalep(r) };
+}
+
 // Onay bağlantısı için tahmin edilemeyen kod (talebe özel).
 function yeniAnahtar() { return Utilities.getUuid().replace(/-/g, "").slice(0, 24); }
 
@@ -607,6 +623,21 @@ function foto(id) {
   if (!id || !r) return { ok: false, hata: "Fotoğraf bulunamadı." };
   const blob = DriveApp.getFileById(id).getBlob();
   return { ok: true, id: id, veri: "data:" + blob.getContentType() + ";base64," + Utilities.base64Encode(blob.getBytes()) };
+}
+
+// Ana sayfadaki liste için birçok fotoğrafın küçük hâli tek istekte (Drive'ın hazır küçük resmi; yoksa asıl dosya).
+function kucukFotolar(idler) {
+  const izinli = {};
+  tumSatirlar("Talepler").forEach(function (r) { String(r.fotolar || "").split(",").forEach(function (x) { if (x) izinli[x] = true; }); });
+  const o = {};
+  (Array.isArray(idler) ? idler : []).map(String).filter(function (id) { return izinli[id]; }).slice(0, 40).forEach(function (id) {
+    try {
+      const f = DriveApp.getFileById(id);
+      const b = f.getThumbnail() || f.getBlob();
+      o[id] = "data:" + (b.getContentType() || "image/jpeg") + ";base64," + Utilities.base64Encode(b.getBytes());
+    } catch (e) { /* silinmiş ya da erişilemeyen dosya atlanır */ }
+  });
+  return { ok: true, fotolar: o };
 }
 
 function degerMetni(alan, v) {
