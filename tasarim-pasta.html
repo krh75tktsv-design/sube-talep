@@ -230,7 +230,7 @@ function gunEkle(str, n){ const d = new Date(str+"T12:00:00"); d.setDate(d.getDa
 
 function saatSecenek(secili){
   let h = '<option value="">Seçin</option>';
-  for(let d = 11*60; d <= 16*60; d += 30){ const x = String(Math.floor(d/60)).padStart(2,"0")+":"+String(d%60).padStart(2,"0"); h += `<option${x === secili ? " selected" : ""}>${x}</option>`; }
+  for(let d = 8*60+30; d <= 16*60+30; d += 30){ const x = String(Math.floor(d/60)).padStart(2,"0")+":"+String(d%60).padStart(2,"0"); h += `<option${x === secili ? " selected" : ""}>${x}</option>`; }
   return h;
 }
 
@@ -384,7 +384,9 @@ function onayBasari(t){
 function onayFormuKur(c){
   const t = c.talep;
   let saatler = '<option value="">Seçin</option>';
-  for(let d = 11*60; d <= 16*60; d += 30){ const s = String(Math.floor(d/60)).padStart(2,"0")+":"+String(d%60).padStart(2,"0"); saatler += `<option${s === t.teslimSaati ? " selected" : ""}>${s}</option>`; }
+  const saatListe = []; for(let d = 8*60+30; d <= 16*60+30; d += 30) saatListe.push(String(Math.floor(d/60)).padStart(2,"0")+":"+String(d%60).padStart(2,"0"));
+  if(t.teslimSaati && saatListe.indexOf(t.teslimSaati) < 0) saatListe.unshift(t.teslimSaati);   // ekibin yazdığı farklı saat kaybolmasın
+  saatListe.forEach(s => { saatler += `<option${s === t.teslimSaati ? " selected" : ""}>${s}</option>`; });
   $("o-saat").innerHTML = saatler;
   $("o-ic").innerHTML = '<option value="">Seçin</option>' + c.icMalzemeler.map(x => `<option${x === t.icMalzeme ? " selected" : ""}>${esc(x)}</option>`).join("");
   $("o-ad").value = t.ad || ""; $("o-yazi").value = t.pastaYazisi || ""; $("o-not").value = t.tasarimNotu || ""; $("o-alerji").value = t.alerji || "";
