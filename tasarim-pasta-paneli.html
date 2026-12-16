@@ -328,8 +328,9 @@ function listeCiz(){
   document.title = (yeniSayi ? "(" + yeniSayi + ") " : "") + "Tasarım Pasta Paneli · LA VİTA";
 
   const q = $("ara").value.trim().toLocaleLowerCase("tr");
+  const yon = filtre === "Teslim edildi" ? -1 : 1;   // teslim edilenler yeniden eskiye
   const liste = T.filter(filtreUygun).filter(t => !q || [t.no, t.ad, t.telefon, telGoster(t.telefon)].join(" ").toLocaleLowerCase("tr").includes(q))
-    .sort((a,b) => listeSirasi(a) - listeSirasi(b) || (a.teslimTarihi + a.teslimSaati).localeCompare(b.teslimTarihi + b.teslimSaati));
+    .sort((a,b) => listeSirasi(a) - listeSirasi(b) || yon * (a.teslimTarihi + a.teslimSaati).localeCompare(b.teslimTarihi + b.teslimSaati));
   if(!liste.length){ $("liste").innerHTML = '<div class="bos">Bu filtrede talep yok.</div>'; return; }
 
   const yarin = (() => { const d = new Date(VERI.bugun+"T12:00:00"); d.setDate(d.getDate()+1); return d.toISOString().slice(0,10); })();
