@@ -290,6 +290,7 @@ function talepBul(no){ return (VERI && VERI.talepler || []).find(t => t.no === n
 
 // Teslim tarihi geçmiş ve onaylanmamış (fiyat sorup dönmeyen) talepler "Aktif"te görünmez; "Tümü"nde durur.
 // Ertelenen: teslim tarihi boş (sipariş belirsiz bir tarihe ertelendi). Listede en altta, "Ertelenen" kutusunda.
+const teslimEdildiMi = t => t.durum === "Teslim edildi" || t.durum === "Ödendi";
 const ertelendiMi = t => !t.teslimTarihi && KAPALI.indexOf(t.durum) < 0;
 function aktifMi(t){
   if(KAPALI.indexOf(t.durum) >= 0) return false;
@@ -309,6 +310,8 @@ function filtreUygun(t){
   if(filtre === "Tümü") return true;
   if(filtre === "Aktif") return aktifMi(t);
   if(filtre === "Ertelenen") return ertelendiMi(t);
+  // "Teslim edildi" kutusu ödenmiş teslimleri de gösterir (ödenince durum "Ödendi" olur ama teslim edilmiştir).
+  if(filtre === "Teslim edildi") return teslimEdildiMi(t);
   return t.durum === filtre;
 }
 
@@ -318,6 +321,7 @@ function listeCiz(){
   const T = VERI.talepler;
   const sayac = { Aktif: T.filter(aktifMi).length, "Tümü": T.length, Ertelenen: T.filter(ertelendiMi).length };
   VERI.durumlar.forEach(d => sayac[d] = T.filter(t => t.durum === d).length);
+  sayac["Teslim edildi"] = T.filter(teslimEdildiMi).length;
   const dugmeler = ["Aktif"].concat(sayac.Ertelenen || filtre === "Ertelenen" ? ["Ertelenen"] : [], VERI.durumlar.filter(d => sayac[d] || d === filtre), ["Tümü"]);
   $("filtre").innerHTML = dugmeler.map(d => `<button data-f="${esc(d)}" class="${d === filtre ? "secili" : ""}">${esc(d)}<b>${sayac[d]}</b></button>`).join("");
   const yeniSayi = sayac["Yeni"] + sayac["Değişti"] + T.filter(t => !t.fiyat && KAPALI.indexOf(t.durum) < 0 && t.durum !== "Yeni").length;
