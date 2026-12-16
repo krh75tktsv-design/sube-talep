@@ -162,6 +162,7 @@ legend{ font-size:13px; font-weight:700; padding:0 6px; }
 .f-musteri .f-toplam{ font-size:12pt; font-weight:900; }
 .f-blok.f-tasarim{ font-size:13pt; line-height:1.4; }   /* tasarım notu kutusu 13 punto (kullanıcı ayarı) */
 .f-musteri .f-odeme{ font-size:11pt; font-weight:600; color:#222; }
+.f-odendi{ font-weight:900; border:2px solid #000; padding:0 1.5mm; }   /* ödeme alındıysa kutulu, teslimde para istenmesin */
 .f-blok{ min-height:7mm; font-size:10pt; white-space:pre-line; padding:1.2mm 2.4mm; }
 .f-uretim .f-blok{ font-size:12pt; line-height:1.5; padding:2mm 2.6mm; }
 /* Üretim fişinde kişi sayısı ve içerik daha büyük (sipariş fişi aynı kalır) */
@@ -354,7 +355,9 @@ function listeCiz(){
 const odendiMi = t => !!t.odemeAlindi || t.durum === "Ödendi";
 function etiketlerHtml(t){
   const e = [];
-  if(t.durum !== "İptal") e.push(odendiMi(t) ? `<span class="rozet e-odendi" title="${esc(t.odemeAlindi || "")}">✓ Ödendi</span>` : `<span class="rozet e-bekliyor">Ödeme bekliyor</span>`);
+  // Ödenmişse "Ödendi"; teslim edilip ödenmemişse "Ödeme bekliyor". Aktif (teslim edilmemiş) siparişte bekliyor yazılmaz (kullanıcı isteği).
+  if(t.durum !== "İptal" && odendiMi(t)) e.push(`<span class="rozet e-odendi" title="${esc(t.odemeAlindi || "")}">✓ Ödendi</span>`);
+  else if(t.durum === "Teslim edildi") e.push(`<span class="rozet e-bekliyor">Ödeme bekliyor</span>`);
   if(adresliMi(t.teslimSekli)){ if(t.bolge) e.push(`<span class="rozet e-ilce">📍 ${esc(t.bolge)}</span>`); }
   else if(t.alimNoktasi) e.push(`<span class="rozet e-sube e-${esc(t.alimNoktasi)}">${esc(t.alimNoktasi)}</span>`);
   if(t.odeme === "Kredi kartı") e.push(`<span class="rozet e-odeme">KK</span>`);
@@ -832,7 +835,7 @@ async function fisYazdir(t){
         <div>${esc(t.ad)} · ${esc(telGoster(t.telefon))}</div>
         <div class="f-fiyat">${esc(f)}${adres && t.teslimatUcreti ? ` <small>+ teslimat ${esc(tl(t.teslimatUcreti))}</small>` : ""}</div>
         ${adres && t.teslimatUcreti && t.fiyat ? `<div class="f-toplam">Toplam: ${esc(tl(Number(t.fiyat) + Number(t.teslimatUcreti)))}</div>` : ""}
-        <div class="f-odeme">Ödeme: ${esc(t.odeme)}</div>
+        <div class="f-odeme">Ödeme: ${esc(t.odeme)}${t.durum !== "İptal" && odendiMi(t) ? ' · <b class="f-odendi">ÖDENDİ ✓</b>' : ""}</div>
       </div>
     ${t.ekipNotu ? `<div class="f-pasta-sira">${ortak.pasta}<div class="f-kutu f-onemli f-onemli-kucuk"><b>ÖNEMLİ !!!</b>${esc(t.ekipNotu)}</div></div>` : ortak.pasta}${ortak.alerji}${ortak.tasarim}
     ${ortak.foto}
