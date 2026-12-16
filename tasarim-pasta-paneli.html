@@ -69,6 +69,7 @@ button:disabled{ opacity:.5; cursor:default; }
 .r-Onaylandı{ background:var(--mavi-soft); color:var(--mavi); }
 .r-Yazdırıldı{ background:var(--ok-soft); color:var(--ok); }
 .r-Değişti{ background:var(--err); color:#fff; }
+.r-ertelendi{ background:#6b7280; color:#fff; }
 .r-Teslim-edildi,.r-Ödendi,.r-İptal{ background:var(--bg); color:var(--text-2); border:1px solid var(--line); }
 /* Bilgi etiketleri: şube, ilçe, ödeme (kullanıcı isteği) */
 .etiketler{ display:flex; flex-wrap:wrap; gap:4px; margin-top:5px; }
@@ -77,6 +78,8 @@ button:disabled{ opacity:.5; cursor:default; }
 .e-Nişantaşı{ background:#7c3aed; } .e-Fulya{ background:#0d9488; } .e-Maslak{ background:#ea580c; }
 .e-Atölye,.e-Kireçburnu{ background:#64748b; }
 .e-ilce{ background:var(--mavi-soft); color:var(--mavi); }
+.e-odendi{ background:#16a34a; color:#fff; }
+.e-bekliyor{ background:#f59e0b; color:#111; }
 .e-odeme{ background:transparent; color:var(--text); border:1.5px solid var(--text-2); }
 .bos{ text-align:center; color:var(--text-2); padding:30px 0; }
 
@@ -285,8 +288,11 @@ async function veriYukle(sessiz){
 function talepBul(no){ return (VERI && VERI.talepler || []).find(t => t.no === no); }
 
 // Teslim tarihi geçmiş ve onaylanmamış (fiyat sorup dönmeyen) talepler "Aktif"te görünmez; "Tümü"nde durur.
+// Ertelenen: teslim tarihi boş (sipariş belirsiz bir tarihe ertelendi). Listede en altta, "Ertelenen" kutusunda.
+const ertelendiMi = t => !t.teslimTarihi && KAPALI.indexOf(t.durum) < 0;
 function aktifMi(t){
   if(KAPALI.indexOf(t.durum) >= 0) return false;
+  if(ertelendiMi(t)) return true;
   if((t.durum === "Yeni" || t.durum === "Fiyat verildi") && t.teslimTarihi < VERI.bugun) return false;
   return true;
 }
@@ -301,30 +307,33 @@ const sekilSecenek = secili => Object.keys(SEKIL_AD).map(k => `<option value="${
 function filtreUygun(t){
   if(filtre === "Tümü") return true;
   if(filtre === "Aktif") return aktifMi(t);
+  if(filtre === "Ertelenen") return ertelendiMi(t);
   return t.durum === filtre;
 }
 
+// Liste sırası: önce yeniden yazdırılacaklar, sonra tarihe göre, en altta ertelenenler (tarih belirsiz).
+const listeSirasi = t => ertelendiMi(t) ? 2 : t.durum === "Değişti" ? 0 : 1;
 function listeCiz(){
   const T = VERI.talepler;
-  const sayac = { Aktif: T.filter(aktifMi).length, "Tümü": T.length };
+  const sayac = { Aktif: T.filter(aktifMi).length, "Tümü": T.length, Ertelenen: T.filter(ertelendiMi).length };
   VERI.durumlar.forEach(d => sayac[d] = T.filter(t => t.durum === d).length);
-  const dugmeler = ["Aktif"].concat(VERI.durumlar.filter(d => sayac[d] || d === filtre), ["Tümü"]);
+  const dugmeler = ["Aktif"].concat(sayac.Ertelenen || filtre === "Ertelenen" ? ["Ertelenen"] : [], VERI.durumlar.filter(d => sayac[d] || d === filtre), ["Tümü"]);
   $("filtre").innerHTML = dugmeler.map(d => `<button data-f="${esc(d)}" class="${d === filtre ? "secili" : ""}">${esc(d)}<b>${sayac[d]}</b></button>`).join("");
   const yeniSayi = sayac["Yeni"] + sayac["Değişti"] + T.filter(t => !t.fiyat && KAPALI.indexOf(t.durum) < 0 && t.durum !== "Yeni").length;
   document.title = (yeniSayi ? "(" + yeniSayi + ") " : "") + "Tasarım Pasta Paneli · LA VİTA";
 
   const q = $("ara").value.trim().toLocaleLowerCase("tr");
   const liste = T.filter(filtreUygun).filter(t => !q || [t.no, t.ad, t.telefon, telGoster(t.telefon)].join(" ").toLocaleLowerCase("tr").includes(q))
-    .sort((a,b) => (a.durum === "Değişti" ? 0 : 1) - (b.durum === "Değişti" ? 0 : 1) || (a.teslimTarihi + a.teslimSaati).localeCompare(b.teslimTarihi + b.teslimSaati));
+    .sort((a,b) => listeSirasi(a) - listeSirasi(b) || (a.teslimTarihi + a.teslimSaati).localeCompare(b.teslimTarihi + b.teslimSaati));
   if(!liste.length){ $("liste").innerHTML = '<div class="bos">Bu filtrede talep yok.</div>'; return; }
 
   const yarin = (() => { const d = new Date(VERI.bugun+"T12:00:00"); d.setDate(d.getDate()+1); return d.toISOString().slice(0,10); })();
   let html = "", sonGun = null;
   liste.forEach(t => {
-    const grup = t.durum === "Değişti" ? "Değişti – yeniden yazdırılacak" : t.teslimTarihi;
+    const grup = ertelendiMi(t) ? "Ertelenenler – tarih belirsiz" : t.durum === "Değişti" ? "Değişti – yeniden yazdırılacak" : t.teslimTarihi;
     if(grup !== sonGun){
       sonGun = grup;
-      const baslik = t.durum === "Değişti" ? grup : (t.teslimTarihi === VERI.bugun ? "Bugün" : t.teslimTarihi === yarin ? "Yarın" : "") + " " + gunAdi(t.teslimTarihi) + " " + tarihYaz(t.teslimTarihi);
+      const baslik = ertelendiMi(t) || t.durum === "Değişti" ? grup : (t.teslimTarihi === VERI.bugun ? "Bugün" : t.teslimTarihi === yarin ? "Yarın" : "") + " " + gunAdi(t.teslimTarihi) + " " + tarihYaz(t.teslimTarihi);
       html += `<div class="gun">${esc(baslik)}</div>`;
     }
     const nerede = adresliMi(t.teslimSekli) ? (t.teslimSekli === "mekan" ? "Mekâna · " : "Adrese · ") + t.bolge : "Şubeden · " + t.alimNoktasi;
@@ -333,7 +342,7 @@ function listeCiz(){
       ${kv ? `<img class="kucuk-foto" src="${kv}" alt="">` : `<div class="kucuk-foto" data-foto="${esc(ilk || "")}"></div>`}
       <div><div class="ust">${t.teslimSaati ? esc(t.teslimSaati) + " · " : ""}${esc(kimlik(t))}</div>
         <div class="alt">${esc(t.no)} · ${esc(t.kisiSayisi)} kişilik ${esc(t.icMalzeme)} · ${esc(nerede)}</div>${etiketlerHtml(t)}</div>
-      <div class="sag">${alerjiVar(t) ? '<span class="rozet r-Değişti" title="Alerji / özel beslenme">⚠ Alerji</span> ' : ""}${!t.fiyat && KAPALI.indexOf(t.durum) < 0 ? '<span class="rozet r-Değişti">Fiyat yok</span> ' : ""}<span class="rozet ${rozetSinif(t.durum)}">${esc(t.durum)}</span>
+      <div class="sag">${ertelendiMi(t) ? '<span class="rozet r-ertelendi">⏸ Ertelendi</span> ' : ""}${alerjiVar(t) ? '<span class="rozet r-Değişti" title="Alerji / özel beslenme">⚠ Alerji</span> ' : ""}${!t.fiyat && KAPALI.indexOf(t.durum) < 0 ? '<span class="rozet r-Değişti">Fiyat yok</span> ' : ""}<span class="rozet ${rozetSinif(t.durum)}">${esc(t.durum)}</span>
         <div class="fiyat">${t.fiyat ? tl(t.fiyat) : ""}</div></div>
     </div>`;
   });
@@ -342,8 +351,10 @@ function listeCiz(){
 }
 
 // Listede bilgi etiketleri: şubeden alımda şube, adrese/mekâna teslimde ilçe, ödeme kredi kartı ise "KK", link ise "Link", havale ise "IBAN".
+const odendiMi = t => !!t.odemeAlindi || t.durum === "Ödendi";
 function etiketlerHtml(t){
   const e = [];
+  if(t.durum !== "İptal") e.push(odendiMi(t) ? `<span class="rozet e-odendi" title="${esc(t.odemeAlindi || "")}">✓ Ödendi</span>` : `<span class="rozet e-bekliyor">Ödeme bekliyor</span>`);
   if(adresliMi(t.teslimSekli)){ if(t.bolge) e.push(`<span class="rozet e-ilce">📍 ${esc(t.bolge)}</span>`); }
   else if(t.alimNoktasi) e.push(`<span class="rozet e-sube e-${esc(t.alimNoktasi)}">${esc(t.alimNoktasi)}</span>`);
   if(t.odeme === "Kredi kartı") e.push(`<span class="rozet e-odeme">KK</span>`);
@@ -571,7 +582,8 @@ function eylemleriCiz(){
   if(d !== "İptal") h += dugme("yazdir", d === "Değişti" ? "Yeniden yazdır" : "Fişi yazdır", d === "Değişti" ? "" : "ikincil");
   if(d === "Değişti") h += dugme("gerekyok", "Yeniden yazdırmaya gerek yok", "ikincil");
   if(["Yazdırıldı", "Onaylandı", "Değişti"].indexOf(d) >= 0) h += dugme("teslim", "Teslim edildi", "ikincil");
-  if(d === "Teslim edildi") h += dugme("odendi", "Ödendi", "ikincil");
+  if(t.teslimTarihi && KAPALI.indexOf(d) < 0) h += dugme("ertele", "Ertele (tarih belirsiz)", "ikincil");
+  if(d !== "İptal") h += dugme("odeme", odendiMi(t) ? "Ödemeyi geri al" : "Ödeme alındı", "ikincil");
   h += dugme("yaz", IPHONE ? "Numarayı kopyala" : "Müşteriye yaz", "ikincil");
   h += '<span class="bosluk"></span>';
   if(d !== "İptal" && KAPALI.indexOf(d) < 0) h += dugme("iptal", "İptal", "tehlike");
@@ -733,6 +745,7 @@ async function eylem(e){
     else if(e === "yazdir"){
       if(!(await kaydet(true, true))) return (ciz = false);
       const g = talepBul(acik);
+      if(!g.teslimTarihi){ if(!confirm("Bu sipariş ertelendi, teslim tarihi yok. Yine de yazdırılsın mı?")) return; }
       if(!g.fiyat){ if(!confirm("Fiyat yazılmamış. Yine de yazdırılsın mı?")) return; }
       if(!g.cikisSaati || !g.cikisYeri){ if(!confirm("Çıkış saati veya çıkış yeri boş. Yine de yazdırılsın mı?")) return; }
       await fisYazdir(g);
@@ -743,6 +756,18 @@ async function eylem(e){
     else if(e === "onay"){ if(await durum("Onaylandı")) bildir("Onaylandı ✓ Şimdi fişi yazdırabilirsiniz."); }
     else if(e === "teslim"){ await durum("Teslim edildi"); }
     else if(e === "odendi"){ await durum("Ödendi"); }
+    else if(e === "ertele"){
+      if(!(await sor(t.no + " belirsiz bir tarihe ertelensin mi?\n\nTeslim tarihi silinir; sipariş listenin en altına, \"Ertelenen\" kutusuna iner. Yeni tarih belli olunca Teslim tarihi kutusundan seçip kaydedin." +
+        (Number(t.baskiSayisi) > 0 ? "\n\nFiş daha önce yazdırılmıştı; atölyeye haber verin." : ""), "Evet, ertele", "Vazgeç"))) return;
+      const c = await api("talepKaydet", { no: acik, surum: talepBul(acik).sonDegisiklik, alanlar: { teslimTarihi: "" } });
+      if(c.ok){ talepGuncelle(c.talep); bildir("Ertelendi. Yeni tarih belli olunca Teslim tarihini seçip kaydedin."); } else bildir(c.hata, true);
+    }
+    else if(e === "odeme"){
+      const alindi = !odendiMi(t);
+      if(!alindi && !confirm(t.no + " için ödeme kaydı geri alınsın mı?")) return;
+      const c = await api("odemeIsaretle", { no: acik, alindi });
+      if(c.ok){ talepGuncelle(c.talep); bildir(alindi ? "Ödeme alındı ✓" : "Ödeme kaydı geri alındı."); } else bildir(c.hata, true);
+    }
     else if(e === "iptal"){
       const basildi = Number(t.baskiSayisi) > 0 ? "\n\nFiş atölyeye yazdırılmıştı — atölyeye haber verin." : "";
       if(confirm(t.no + " iptal edilsin mi?" + basildi)) await durum("İptal");

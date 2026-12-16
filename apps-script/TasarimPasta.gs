@@ -65,6 +65,7 @@ const SEKMELER = {
     ["BoyaUyarisiOnay", "boyaUyarisiOnay", "m"],                       // müşteri gıda boyası uyarısını okuduğunu onayladı (zaman)
     ["FaturaSubesi", "faturaSubesi", "m"],                             // ekip seçer; sipariş fişine basılır
     ["UretimdeGizli", "uretimdeGizli", "m"],                           // üretim fişine basılmayacak fotoğraflar (virgüllü id)
+    ["OdemeAlindi", "odemeAlindi", "m"],                               // "2026-12-16 10:30 · Ad": ödeme alındı (teslimden önce de olabilir); boşsa bekliyor
   ],
   Kisiler: [["Ad", "ad", "m"], ["PIN", "pin", "m"], ["Aktif", "aktif", "b"]],
   Ayarlar: [["Anahtar", "anahtar", "m"], ["Deger", "deger", "m"], ["Aciklama", "aciklama", "m"]],
@@ -181,6 +182,7 @@ function doPost(e) {
         case "fotoEkle":      return json(fotoEkle(kisi, String(v.no || ""), v.fotolar));
         case "fotoDuzen":     return json(fotoDuzen(kisi, String(v.no || ""), v.fotolar, v.gizli));
         case "fotoSil":       return json(fotoSil(kisi, String(v.no || ""), String(v.id || "")));
+        case "odemeIsaretle": return json(odemeIsaretle(kisi, String(v.no || ""), !!v.alindi));
         case "pinDegistir":   return json(pinDegistir(kisi, String(v.yeniPin || "")));
         default:              return json({ ok: false, hata: "Bilinmeyen işlem: " + v.islem });
       }
@@ -598,7 +600,8 @@ function veriPaketi(kisi) {
   const alt = gunEkle(bugunStr(), -LISTE_GUN);
   const ay = ayarlar();
   const satirlar = tumSatirlar("Talepler").filter(function (r) {
-    return r.no && (r.teslimTarihi >= alt || r.durum === "Yeni");
+    // Tarihi boş olanlar (ertelenen siparişler, tarih belirsiz) her zaman listede kalır.
+    return r.no && (!r.teslimTarihi || r.teslimTarihi >= alt || r.durum === "Yeni");
   });
   // Onay bağlantısı kodu olmayan eski talepler için kod üret (sürüm değişmesin diye SonDegisiklik'e dokunmadan).
   const kodSutun = SEKMELER.Talepler.map(function (a) { return a[1]; }).indexOf("anahtar") + 1;
@@ -707,9 +710,27 @@ function durumDegistir(kisi, no, durum) {
   if (durum === "Fiyat verildi" && !(Number(r.fiyat) > 0)) return { ok: false, hata: "Önce fiyatı yazıp kaydedin." };
   // "Değişti" → "Yazdırıldı": ekip küçük değişiklikte yeniden yazdırmaya gerek görmedi; bekleyen değişiklik notu silinir.
   if (durum === "Yazdırıldı" && r.durum === "Değişti") r.degisiklik = "";
+  // Ödeme önceden alındıysa teslimle birlikte sipariş kapanır; "Ödendi"ye geçerken ödeme kaydı yoksa yazılır.
+  if (durum === "Teslim edildi" && r.odemeAlindi) durum = "Ödendi";
+  if (durum === "Ödendi" && !r.odemeAlindi) r.odemeAlindi = simdiStr() + " · " + kisi.ad;
   r.durum = durum;
   r.sonDegisiklik = simdiStr();
   r.sonIslemYapan = kisi.ad;
+  satirYaz("Talepler", r._satir, r);
+  return { ok: true, talep: disTalep(r) };
+}
+
+// Ödeme alındı / geri al. Siparişin durumundan bağımsız (IBAN ile önceden ödenebilir).
+// Teslim edilmiş siparişte ödeme alınınca durum "Ödendi" olur; geri alınınca "Teslim edildi"ye döner.
+function odemeIsaretle(kisi, no, alindi) {
+  const r = bul(no);
+  if (!r) return { ok: false, hata: "Talep bulunamadı." };
+  if (r.durum === "İptal") return { ok: false, hata: "İptal edilmiş talepte ödeme işaretlenmez." };
+  r.odemeAlindi = alindi ? simdiStr() + " · " + kisi.ad : "";
+  let durumDegisti = false;
+  if (alindi && r.durum === "Teslim edildi") { r.durum = "Ödendi"; durumDegisti = true; }
+  if (!alindi && r.durum === "Ödendi") { r.durum = "Teslim edildi"; durumDegisti = true; }
+  if (durumDegisti) { r.sonDegisiklik = simdiStr(); r.sonIslemYapan = kisi.ad; }
   satirYaz("Talepler", r._satir, r);
   return { ok: true, talep: disTalep(r) };
 }
