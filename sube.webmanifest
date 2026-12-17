@@ -1,9 +1,10 @@
 {
+  "id": "./sube-talep.html",
   "name": "LA VİTA Şube Talep",
   "short_name": "Şube Talep",
   "description": "Şube ürün talebi ve zayi bildirimi formu",
   "start_url": "./sube-talep.html",
-  "scope": "./",
+  "scope": "./sube-talep.html",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#F8F7F4",

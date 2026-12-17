@@ -1,9 +1,10 @@
 {
+  "id": "./milli-saraylar-paneli.html",
   "name": "Milli Saraylar Panel",
   "short_name": "MS Panel",
   "description": "Milli Saraylar şube taleplerini görüntüleme paneli",
   "start_url": "./milli-saraylar-paneli.html",
-  "scope": "./",
+  "scope": "./milli-saraylar-paneli.html",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#F8F7F4",

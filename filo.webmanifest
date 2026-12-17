@@ -1,9 +1,10 @@
 {
+  "id": "./filo.html",
   "name": "LA VİTA Filo",
   "short_name": "Filo+",
   "description": "Sevkiyat araçları: km, yakıt, arıza, güzergâh ve teslimat",
   "start_url": "./filo.html",
-  "scope": "./",
+  "scope": "./filo.html",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#EDF0F3",

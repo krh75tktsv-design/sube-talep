@@ -1,9 +1,10 @@
 {
+  "id": "./talep-paneli.html",
   "name": "LA VİTA Panel",
   "short_name": "Panel",
   "description": "Şube taleplerini görüntüleme, rapor ve zayi paneli",
   "start_url": "./talep-paneli.html",
-  "scope": "./",
+  "scope": "./talep-paneli.html",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#F8F7F4",

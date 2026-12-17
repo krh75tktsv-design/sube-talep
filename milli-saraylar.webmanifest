@@ -1,9 +1,10 @@
 {
+  "id": "./milli-saraylar.html",
   "name": "Milli Saraylar Talep",
   "short_name": "MS Talep",
   "description": "Milli Saraylar şubeleri ürün talep formu",
   "start_url": "./milli-saraylar.html",
-  "scope": "./",
+  "scope": "./milli-saraylar.html",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#F8F7F4",
