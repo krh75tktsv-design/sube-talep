@@ -1,0 +1,17 @@
+{
+  "id": "./tasarim-pasta-paneli.html",
+  "name": "LA VİTA Tasarım Pasta",
+  "short_name": "Tasarım Pasta",
+  "description": "Tasarım pasta siparişleri ekip paneli",
+  "start_url": "./tasarim-pasta-paneli.html",
+  "scope": "./tasarim-pasta-paneli.html",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#111318",
+  "theme_color": "#BE185D",
+  "icons": [
+    { "src": "ikon/tp-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "ikon/tp-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "ikon/tp-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
