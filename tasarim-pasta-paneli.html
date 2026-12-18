@@ -125,6 +125,33 @@ legend{ font-size:13px; font-weight:700; padding:0 6px; }
 .eylemler .bosluk{ flex:1; }
 @media (max-width:560px){ .iki,.uc{ grid-template-columns:1fr; } .talep{ grid-template-columns:52px 1fr; } .talep .sag{ grid-column:2; text-align:left; } .talep .kucuk-foto{ width:52px; height:52px; } }
 
+/* teslimat raporu (lojistik) */
+.r-ozet{ color:var(--text-2); font-size:14px; margin:4px 0 12px; }
+.r-gun{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px; }
+.r-gun input{ width:auto; }
+.r-kalem{ border:1px solid var(--line); border-radius:12px; padding:10px 12px; margin-bottom:8px; }
+.r-kalem .r-bas{ display:flex; justify-content:space-between; gap:8px; font-weight:700; font-size:16px; }
+.r-saatler{ display:flex; gap:22px; margin-bottom:6px; }
+.r-saatler small{ display:block; font-size:12px; color:var(--text-2); font-weight:600; }
+.r-saatler b{ font-size:26px; line-height:1.1; font-variant-numeric:tabular-nums; }
+.r-kalem .r-satir{ font-size:14px; margin-top:3px; }
+.r-kalem .r-adres{ font-size:14.5px; margin-top:4px; white-space:pre-wrap; }
+.r-kalem .r-gri{ color:var(--text-2); font-size:13px; margin-top:3px; }
+#rapor-baski{ display:none; }
+@media print{
+  body.rapor-modu > #rapor-baski{ display:block !important; }
+  body.rapor-modu #fis{ display:none !important; }
+}
+#rapor-baski{ padding:9mm 10mm; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; color:#000; }
+#rapor-baski h1{ font-size:15pt; margin:0 0 1mm; }
+#rapor-baski .rb-ozet{ font-size:10pt; margin-bottom:3mm; }
+#rapor-baski table{ width:100%; border-collapse:collapse; font-size:10pt; }
+#rapor-baski th, #rapor-baski td{ border:1px solid #000; padding:1.5mm 2mm; text-align:left; vertical-align:top; }
+#rapor-baski th{ background:#eee; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+#rapor-baski tr{ break-inside:avoid; }
+#rapor-baski td.rb-saat{ font-size:20pt; font-weight:800; white-space:nowrap; }
+#rapor-baski td.rb-tik{ width:12mm; }
+
 /* fiş (yazdırma) */
 #fis{ display:none; }
 @media print{
@@ -201,6 +228,7 @@ legend{ font-size:13px; font-weight:700; padding:0 6px; }
       <span id="kim" style="font-size:13px;color:var(--text-2);"></span>
       <button class="kucuk wa" id="btn-form">Form bağlantısı</button>
       <button class="ikincil kucuk" id="btn-yeni">+ Yeni talep</button>
+      <button class="ikincil kucuk" id="btn-rapor">Teslimat raporu</button>
       <button class="ikincil kucuk" id="btn-yenile">Yenile</button>
       <button class="ikincil kucuk" id="btn-pin">PIN</button>
       <button class="ikincil kucuk" id="btn-cikis">Çıkış</button>
@@ -225,6 +253,8 @@ legend{ font-size:13px; font-weight:700; padding:0 6px; }
 <div class="perde gizli" id="perde"><div class="ayrinti" id="ayrinti"></div></div>
 <div class="perde gizli" id="yeni-perde"><div class="ayrinti" id="yeni"></div></div>
 <div id="fis"></div>
+<div class="perde gizli" id="rapor-perde"><div class="ayrinti" id="rapor"></div></div>
+<div id="rapor-baski"></div>
 
 <script>
 /* Tasarım Pasta Web App adresi (apps-script/TasarimPasta.gs dağıtılınca verilir). Veri bu dosyada tutulmaz. */
@@ -1045,6 +1075,74 @@ function yeniAc(){
   $("yeni-perde").classList.remove("gizli"); document.body.style.overflow = "hidden";
   yeniToplam();
 }
+// ————————————————————— teslimat raporu (lojistik): seçilen günün adrese / mekâna teslim pastaları
+let raporGunu = null;
+function raporListesi(gun){
+  return VERI.talepler.filter(t => adresliMi(t.teslimSekli) && t.teslimTarihi === gun && t.durum !== "İptal")
+    .sort((a,b) => (a.teslimSaati || "99").localeCompare(b.teslimSaati || "99") || (a.bolge || "").localeCompare(b.bolge || "", "tr"));
+}
+const raporOdeme = t => odendiMi(t) ? "Ödendi ✓" : (t.odeme ? t.odeme + " · ödeme bekliyor" : "Ödeme bekliyor");
+const raporCikis = t => t.cikisYeri || "";   // çıkış saati ayrıca büyük yazılır
+const raporGunYaz = g => tarihYaz(g) + " " + gunAdi(g);
+function raporIlceOzeti(L){
+  const say = {}; L.forEach(t => say[t.bolge || "?"] = (say[t.bolge || "?"] || 0) + 1);
+  return Object.keys(say).sort((a,b) => a.localeCompare(b,"tr")).map(k => k + " " + say[k]).join(", ");
+}
+function raporAc(){
+  const yarin = (() => { const d = new Date(VERI.bugun+"T12:00:00"); d.setDate(d.getDate()+1); return d.toISOString().slice(0,10); })();
+  raporGunu = raporGunu || yarin;
+  const L = raporListesi(raporGunu);
+  $("rapor").innerHTML = `
+    <div class="ayrinti-ust"><h2>Teslimat raporu</h2><button class="ikincil kucuk" data-r="kapat">Kapat</button></div>
+    <div class="r-gun"><input type="date" id="r-tarih" value="${esc(raporGunu)}">
+      <button class="ikincil kucuk" data-r="bugun">Bugün</button><button class="ikincil kucuk" data-r="yarin">Yarın</button></div>
+    <div class="r-ozet"><b>${esc(raporGunYaz(raporGunu))}</b> · ${L.length ? L.length + " teslimat · " + esc(raporIlceOzeti(L)) : "adrese / mekâna teslim yok"}</div>
+    ${L.map(t => `<div class="r-kalem">
+      <div class="r-saatler"><div><small>Atölyeden çıkış</small><b>${esc(t.cikisSaati || "—")}</b></div><div><small>Müşteriye teslim</small><b>${esc(t.teslimSaati || "—")}</b></div></div>
+      <div class="r-bas"><span>${esc(t.bolge || "")}</span><span style="font-weight:600;color:var(--text-2);font-size:13px;">${esc(t.no)}</span></div>
+      <div class="r-satir"><b>${esc(t.teslimSekli === "mekan" ? "Mekâna teslim" : "Adrese teslim")}</b> · ${esc(kimlik(t))}${t.telefon ? " · " + esc(telGoster(t.telefon)) : ""}</div>
+      ${t.teslimSekli === "mekan" && t.rezervasyonAdi ? `<div class="r-satir">Rezervasyon: ${esc(t.rezervasyonAdi)}</div>` : ""}
+      <div class="r-adres">${esc(t.adres || "Adres yazılmamış")}</div>
+      <div class="r-gri">${esc(t.kisiSayisi)} kişilik${raporCikis(t) ? " · " + esc(raporCikis(t)) : ""} · ${esc(raporOdeme(t))}${KAPALI.indexOf(t.durum) >= 0 ? " · teslim edildi" : ""}</div>
+    </div>`).join("")}
+    <div class="eylemler">
+      ${L.length ? `<button data-r="yazdir">Yazdır</button><button class="ikincil" data-r="kopyala">WhatsApp için kopyala</button>` : ""}
+      <span class="bosluk"></span><button class="ikincil" data-r="kapat">Kapat</button>
+    </div>`;
+  $("rapor-perde").classList.remove("gizli");
+  document.body.style.overflow = "hidden";
+}
+function raporMetni(gun){
+  const L = raporListesi(gun), s = ["Teslimat listesi – " + raporGunYaz(gun) + " (" + L.length + " teslimat)", ""];
+  L.forEach((t, i) => {
+    s.push((i + 1) + ") ÇIKIŞ " + (t.cikisSaati || "—") + " → TESLİM " + (t.teslimSaati || "—") + " · " + (t.bolge || "") + " — " + t.no);
+    s.push(kimlik(t) + (t.telefon ? " · " + telGoster(t.telefon) : ""));
+    if(t.teslimSekli === "mekan") s.push("Mekâna teslim" + (t.rezervasyonAdi ? " · Rezervasyon: " + t.rezervasyonAdi : ""));
+    s.push("Adres: " + (t.adres || "yazılmamış").replace(/\s*\n\s*/g, " "));
+    s.push(t.kisiSayisi + " kişilik" + (raporCikis(t) ? " · " + raporCikis(t) : ""));
+    s.push("Ödeme: " + raporOdeme(t));
+    s.push("");
+  });
+  return s.join("\n").trim();
+}
+function raporYazdir(gun){
+  const L = raporListesi(gun);
+  $("rapor-baski").innerHTML = `<h1>Teslimat listesi – ${esc(raporGunYaz(gun))}</h1>
+    <div class="rb-ozet">${L.length} teslimat · ${esc(raporIlceOzeti(L))} · Yazdırıldı: ${esc(VERI.simdi || "")} · ${esc(oturum.ad)}</div>
+    <table><thead><tr><th>Atölyeden<br>çıkış</th><th>Müşteriye<br>teslim</th><th>İlçe</th><th>Müşteri</th><th>Adres</th><th>Pasta / çıkış</th><th>Ödeme</th><th>✓</th></tr></thead><tbody>
+    ${L.map(t => `<tr><td class="rb-saat">${esc(t.cikisSaati || "—")}</td><td class="rb-saat">${esc(t.teslimSaati || "—")}</td><td><b>${esc(t.bolge || "")}</b><br>${esc(t.teslimSekli === "mekan" ? "Mekân" : "Adres")}</td>
+      <td><b>${esc(kimlik(t))}</b><br>${esc(telGoster(t.telefon))}${t.teslimSekli === "mekan" && t.rezervasyonAdi ? "<br>Rez.: " + esc(t.rezervasyonAdi) : ""}<br><small>${esc(t.no)}</small></td>
+      <td>${esc(t.adres || "Adres yazılmamış")}</td><td>${esc(t.kisiSayisi)} kişilik${raporCikis(t) ? "<br>" + esc(raporCikis(t)) : ""}</td>
+      <td>${esc(raporOdeme(t))}</td><td class="rb-tik"></td></tr>`).join("")}
+    </tbody></table>`;
+  document.body.classList.add("rapor-modu");
+  const bitir = () => { document.body.classList.remove("rapor-modu"); window.removeEventListener("afterprint", bitir); };
+  window.addEventListener("afterprint", bitir);
+  window.print();
+  setTimeout(bitir, 60000);   // afterprint gelmeyen tarayıcılar için
+}
+function raporKapat(){ $("rapor-perde").classList.add("gizli"); document.body.style.overflow = ""; }
+
 function yeniKapat(){ $("yeni-perde").classList.add("gizli"); document.body.style.overflow = ""; }
 function yeniToplam(){
   const adres = adresliMi($("y-sekil").value), f = sayiOku($("y-fiyat").value) || 0, u = adres ? (sayiOku($("y-ucret").value) || 0) : 0;
@@ -1113,6 +1211,18 @@ $("perde").addEventListener("change", async e => {
     talepGuncelle(c.talep); bildir("Fotoğraf eklendi ✓"); if(acik === no){ kirli = false; ac(no); } listeCiz();
   }catch(_){ bildir("Bağlantı kurulamadı.", true); }
 });
+$("btn-rapor").addEventListener("click", raporAc);
+$("rapor-perde").addEventListener("click", async e => {
+  if(e.target === $("rapor-perde")) return raporKapat();
+  const b = e.target.closest("[data-r]"); if(!b) return;
+  const r = b.dataset.r;
+  if(r === "kapat") return raporKapat();
+  if(r === "bugun"){ raporGunu = VERI.bugun; return raporAc(); }
+  if(r === "yarin"){ raporGunu = null; return raporAc(); }
+  if(r === "yazdir") return raporYazdir(raporGunu);
+  if(r === "kopyala") bildir(await kopyala(raporMetni(raporGunu)) ? "Teslimat listesi kopyalandı ✓ WhatsApp'ta lojistik sohbetine yapıştırın." : "Kopyalanamadı.", false);
+});
+$("rapor-perde").addEventListener("change", e => { if(e.target.id === "r-tarih" && e.target.value){ raporGunu = e.target.value; raporAc(); } });
 $("btn-yenile").addEventListener("click", async () => { if(await veriYukle()) bildir("Yenilendi ✓"); });
 $("btn-pin").addEventListener("click", async () => {
   const yeni = prompt("Yeni PIN (4–8 rakam):"); if(!yeni) return;
