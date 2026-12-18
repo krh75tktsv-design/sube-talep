@@ -35,6 +35,9 @@ input,select,textarea,button{ font:inherit; }
 input[type=text],input[type=tel],input[type=password],input[type=date],input[type=number],input[type=search],select,textarea{
   width:100%; padding:10px 11px; border:1px solid var(--line); border-radius:10px; background:var(--bg); color:var(--text); font-size:15px; }
 textarea{ resize:vertical; min-height:60px; }
+/* iPhone'da tarih kutusu kendi genişliğini dayatıp taşıyordu */
+input[type=date]{ min-width:0; max-width:100%; display:block; -webkit-appearance:none; appearance:none; text-align:left; min-height:43px; }
+input[type=date]::-webkit-date-and-time-value{ text-align:left; }
 input:focus,select:focus,textarea:focus{ outline:2px solid var(--accent); outline-offset:0; }
 button{ border:0; border-radius:10px; padding:10px 14px; cursor:pointer; background:var(--accent); color:#fff; font-weight:700; }
 button.ikincil{ background:transparent; color:var(--text); border:1px solid var(--line); font-weight:600; }
@@ -114,8 +117,11 @@ button:disabled{ opacity:.5; cursor:default; }
 fieldset{ border:1px solid var(--line); border-radius:12px; padding:12px 12px 2px; margin:0 0 14px; }
 legend{ font-size:13px; font-weight:700; padding:0 6px; }
 .ekip fieldset{ border-color:var(--accent); }
-.toplam{ display:flex; justify-content:space-between; padding:10px 12px; background:var(--accent-soft); border-radius:10px; margin-bottom:12px; font-weight:700; font-variant-numeric:tabular-nums; }
-.eylemler{ display:flex; gap:8px; flex-wrap:wrap; position:sticky; bottom:-18px; background:var(--card); padding:12px 0 4px; border-top:1px solid var(--line); }
+.toplam small{ display:block; font-size:12.5px; font-weight:500; color:var(--text-2); margin-top:2px; }
+.toplam .tutar{ white-space:nowrap; font-size:17px; }
+.toplam{ display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 12px; background:var(--accent-soft); border-radius:10px; margin-bottom:12px; font-weight:700; font-variant-numeric:tabular-nums; }
+.eylemler{ display:flex; gap:8px; flex-wrap:wrap; position:sticky; bottom:-18px; background:var(--card); padding:12px 0 calc(4px + env(safe-area-inset-bottom)); border-top:1px solid var(--line); }   /* iPhone alt çubuğu son satırı kesmesin */
+.ust-sag{ display:flex; gap:8px; align-items:center; flex-shrink:0; }
 .eylemler .bosluk{ flex:1; }
 @media (max-width:560px){ .iki,.uc{ grid-template-columns:1fr; } .talep{ grid-template-columns:52px 1fr; } .talep .sag{ grid-column:2; text-align:left; } .talep .kucuk-foto{ width:52px; height:52px; } }
 
@@ -362,7 +368,7 @@ function listeCiz(){
       <div><div class="ust">${t.teslimSaati ? esc(t.teslimSaati) + " · " : ""}${esc(kimlik(t))}</div>
         <div class="alt">${esc(t.no)} · ${esc(t.kisiSayisi)} kişilik ${esc(t.icMalzeme)} · ${esc(nerede)}</div>${etiketlerHtml(t)}</div>
       <div class="sag">${ertelendiMi(t) ? '<span class="rozet r-ertelendi">⏸ Ertelendi</span> ' : ""}${alerjiVar(t) ? '<span class="rozet r-Değişti" title="Alerji / özel beslenme">⚠ Alerji</span> ' : ""}${!t.fiyat && KAPALI.indexOf(t.durum) < 0 ? '<span class="rozet r-Değişti">Fiyat yok</span> ' : ""}<span class="rozet ${rozetSinif(t.durum)}">${esc(t.durum)}</span>
-        <div class="fiyat">${t.fiyat ? tl(t.fiyat) : ""}</div></div>
+        <div class="fiyat">${t.fiyat ? tl(toplamTutar(t)) : ""}</div></div>
     </div>`;
   });
   $("liste").innerHTML = html;
@@ -370,6 +376,8 @@ function listeCiz(){
 }
 
 // Listede bilgi etiketleri: şubeden alımda şube, adrese/mekâna teslimde ilçe, ödeme kredi kartı ise "KK", link ise "Link", havale ise "IBAN".
+// Listede görünen tutar: pasta + (adrese/mekâna teslimde) teslimat ücreti. Müşteriye söylenen tutarla aynı olsun.
+const toplamTutar = t => (Number(t.fiyat) || 0) + (adresliMi(t.teslimSekli) ? (Number(t.teslimatUcreti) || 0) : 0);
 const odendiMi = t => !!t.odemeAlindi || t.durum === "Ödendi";
 function etiketlerHtml(t){
   const e = [];
@@ -448,11 +456,11 @@ async function ac(no){
   acik = no; kirli = false;
   const sube = !adresliMi(t.teslimSekli);
   $("ayrinti").innerHTML = `
-    <div class="ayrinti-ust"><h2>${esc(t.no)} · ${esc(kimlik(t))}</h2><span class="rozet ${rozetSinif(t.durum)}">${esc(t.durum)}</span></div>
+    <div class="ayrinti-ust"><h2>${esc(t.no)} · ${esc(kimlik(t))}</h2><span class="ust-sag"><span class="rozet ${rozetSinif(t.durum)}">${esc(t.durum)}</span><span id="a-ust-eylem"></span></span></div>
     <div id="a-bakan"></div>
     ${alerjiVar(t) ? `<div class="uyari kirmizi">⚠ Alerji / özel beslenme: ${esc(t.alerji)}</div>` : ""}
     ${!t.fiyat && KAPALI.indexOf(t.durum) < 0 ? `<div class="uyari kirmizi">Fiyat yazılmamış. WhatsApp'ta konuştuğunuz fiyatı "Pasta fiyatı" kutusuna yazıp Kaydet'e basın.</div>` : ""}
-    ${t.onayZamani ? `<div class="uyari" style="background:var(--ok-soft);color:var(--ok);">Müşteri onay sayfasından onayladı (${esc(t.onayZamani.slice(0,16))}).</div>` : (t.durum === "Fiyat verildi" ? `<div class="ipucu" style="margin-bottom:10px;">Müşterinin onay bağlantısından onaylaması bekleniyor. WhatsApp'tan onaylarsa "Müşteri onayladı"ya basın.</div>` : "")}
+    ${t.onayZamani ? `<div class="uyari" style="background:var(--ok-soft);color:var(--ok);padding:6px 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Müşteri onayı ${esc(tarihYaz(t.onayZamani.slice(0,10)) + " " + gunAdi(t.onayZamani.slice(0,10)) + " " + t.onayZamani.slice(11,16))}</div>` : (t.durum === "Fiyat verildi" ? `<div class="ipucu" style="margin-bottom:10px;">Müşterinin onay bağlantısından onaylaması bekleniyor. WhatsApp'tan onaylarsa "Müşteri onayladı"ya basın.</div>` : "")}
     ${t.durum === "Değişti" && t.degisiklik ? `<div class="uyari kirmizi">Son baskıdan sonra değişti — yeniden yazdırın:\n${esc(t.degisiklik)}</div>` : ""}
     <div class="foto-sira" id="a-fotolar">${fotoSirasiHtml(t)}</div>
     <div class="ekip"><fieldset><legend>Ekip</legend>
@@ -569,7 +577,8 @@ function sekilGoster(ilk){
 
 function toplamGoster(){
   const f = sayiOku($("a-fiyat").value) || 0, adres = adresliMi($("a-sekil").value), u = adres ? (sayiOku($("a-ucret").value) || 0) : 0;
-  $("a-toplam").innerHTML = f ? `<span>Toplam${u ? " (pasta " + tl(f) + " + teslimat " + tl(u) + ")" : ""}</span><span>${tl(f + u)}</span>` : `<span>Fiyat henüz verilmedi</span><span></span>`;
+  // Telefonda karışmasın: solda "Toplam" ve altında küçük kırılım, sağda tek satır tutar.
+  $("a-toplam").innerHTML = f ? `<span>Toplam${u ? `<small>pasta ${tl(f)} + teslimat ${tl(u)}</small>` : ""}</span><span class="tutar">${tl(f + u)}</span>` : `<span>Fiyat henüz verilmedi</span><span></span>`;
 }
 
 function formAlanlari(){
@@ -597,6 +606,8 @@ function degisenler(){
 function eylemleriCiz(){
   const t = talepBul(acik), d = t.durum;
   const dugme = (eylem, yazi, sinif) => `<button data-e="${eylem}" class="${sinif || ""}">${yazi}</button>`;
+  // İptal az kullanıldığı için alttaki şeritte değil, başlıkta durum etiketinin yanında (kullanıcı isteği).
+  $("a-ust-eylem").innerHTML = saltOkunur() ? "" : d === "İptal" ? dugme("geri", "İptali geri al", "ikincil kucuk") : KAPALI.indexOf(d) < 0 ? dugme("iptal", "İptal", "tehlike kucuk") : "";
   if(saltOkunur()){ $("a-eylemler").innerHTML = '<span class="bosluk"></span>' + dugme("kapat", "Kapat", "ikincil"); return; }
   let h = dugme("kaydet", "Kaydet");
   // iPhone'da bağlantı çoğu zaman kişisel WhatsApp'ı açtığı için ana yol kopyala-yapıştır.
@@ -610,10 +621,9 @@ function eylemleriCiz(){
   if(["Yazdırıldı", "Onaylandı", "Değişti"].indexOf(d) >= 0) h += dugme("teslim", "Teslim edildi", "ikincil");
   if(t.teslimTarihi && KAPALI.indexOf(d) < 0) h += dugme("ertele", "Ertele (tarih belirsiz)", "ikincil");
   if(d !== "İptal") h += dugme("odeme", odendiMi(t) ? "Ödemeyi geri al" : "Ödeme alındı", "ikincil");
-  h += dugme("yaz", IPHONE ? "Numarayı kopyala" : "Müşteriye yaz", "ikincil");
+  if(d !== "İptal") h += dugme("ozet", IPHONE ? "Sipariş özetini kopyala" : "Sipariş özetini gönder", "ikincil");
+  // "Müşteriye yaz" düğmesi kaldırıldı (kullanıcı isteği); sohbete "Sipariş özetini gönder" ile gidilir.
   h += '<span class="bosluk"></span>';
-  if(d !== "İptal" && KAPALI.indexOf(d) < 0) h += dugme("iptal", "İptal", "tehlike");
-  if(d === "İptal") h += dugme("geri", "İptali geri al", "ikincil");
   h += dugme("kapat", "Kapat", "ikincil");
   $("a-eylemler").innerHTML = h;
 }
@@ -725,6 +735,30 @@ function onayBaglantisi(t){
 }
 
 // Müşteri fiyatı WhatsApp'ta kabul ettikten sonra gönderilen mesaj: bilgi formu bağlantısı.
+// Sipariş özeti metni (WhatsApp sohbetine düşsün; ekip panele geçmeden bilgileri görsün). Boş alanlar yazılmaz.
+function siparisOzetMetni(t, baslik, son){
+  const adresli = t.teslimSekli === "adres" || t.teslimSekli === "mekan";
+  const s = [baslik, "", "Sipariş no: " + t.no];
+  const ekle = (ad, v) => { if(v !== undefined && v !== null && String(v).trim() !== "") s.push(ad + ": " + String(v).trim()); };
+  ekle("Ad soyad", t.ad);
+  ekle("Teslim", (t.teslimTarihi ? tarihYaz(t.teslimTarihi) + " " + gunAdi(t.teslimTarihi) : "tarih belirlenecek") + (t.teslimSaati ? ", saat " + t.teslimSaati : ""));
+  ekle("Kişi sayısı", t.kisiSayisi);
+  ekle("İç malzeme", t.icMalzeme);
+  ekle("Pasta yazısı", t.pastaYazisi);
+  ekle("Tasarım notu", t.tasarimNotu);
+  ekle("Alerji / özel beslenme", t.alerji);
+  if(adresli){
+    ekle(t.teslimSekli === "mekan" ? "Mekâna teslim" : "Adrese teslim", t.bolge);
+    ekle("Adres", t.adres);
+    if(t.teslimSekli === "mekan") ekle("Rezervasyon sahibi", t.rezervasyonAdi);
+  } else ekle("Şubeden alım", t.alimNoktasi);
+  ekle("Ödeme", t.odeme);
+  const f = Number(t.fiyat) || 0, u = adresli ? (Number(t.teslimatUcreti) || 0) : 0;
+  if(f) ekle("Tutar", tl(f + u) + (u ? " (pasta " + tl(f) + " + teslimat " + tl(u) + ")" : ""));
+  if(son){ s.push(""); s.push(son); }
+  return s.join("\n");
+}
+
 function fiyatMesaji(t){
   const f = t.fiyat || 0, adres = adresliMi(t.teslimSekli), u = adres ? (t.teslimatUcreti || 0) : 0;
   const s = [];
@@ -745,6 +779,13 @@ async function eylem(e){
     if(!telWa(t.telefon)) return bildir("Bu talepte telefon numarası yok. Müşteri bilgi formunu doldurunca gelir; ya da yukarıdaki Telefon alanına yazıp kaydedin.", true);
     if(!IPHONE) return waAc(t.telefon);
     return bildir(await kopyala(telGoster(t.telefon)) ? "Numara kopyalandı ✓ WhatsApp Business'ta arama kutusuna yapıştırın." : "Numara: " + telGoster(t.telefon), false);
+  }
+  if(e === "ozet"){
+    // Kaydedilmemiş değişiklikler de özete girsin diye formdaki güncel değerler kullanılır.
+    const o = Object.assign({}, t, formAlanlari());
+    const m = siparisOzetMetni(o, "Sipariş özetiniz:", "Değişiklik varsa bu mesaja yazabilirsiniz.");
+    if(!IPHONE && telWa(o.telefon)) return waAc(telWa(o.telefon), m);
+    return bildir(await kopyala(m) ? "Özet kopyalandı ✓ WhatsApp Business'ta " + (telWa(o.telefon) ? telGoster(telWa(o.telefon)) + " sohbetine" : "müşterinin sohbetine") + " yapıştırın." : "Kopyalanamadı.", false);
   }
   if(e === "fiyat" || e === "kopyala"){
     // WhatsApp penceresi tıklamayla hemen açılmalı (yoksa tarayıcı engeller); kayıt arkadan yapılır.
