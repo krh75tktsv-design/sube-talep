@@ -532,9 +532,7 @@ async function ac(no){
         <div id="a-rez-k"><label for="a-rez" style="margin-top:8px;">Rezervasyon sahibi</label><input type="text" id="a-rez" value="${esc(t.rezervasyonAdi)}"></div></div>
       <div class="satir"><label for="a-odeme">Ödeme yöntemi</label><select id="a-odeme"></select></div>
     </fieldset>
-    <div class="ipucu" style="margin-top:8px;">${IPHONE
-      ? 'Müşteri fiyatı kabul edince: "Bilgi formu mesajını kopyala"ya basın, <b>WhatsApp Business</b>\'ta müşterinin sohbetine yapıştırıp gönderin.'
-      : 'WhatsApp açılınca üstte <b>işletme hesabının</b> göründüğünü kontrol edin. Kişisel WhatsApp açıldıysa göndermeyin, "Mesajı kopyala" ile Business\'a yapıştırın.'}</div>
+    <div class="ipucu" style="margin-top:8px;">Müşteri fiyatı kabul edince: "Bilgi formu mesajını kopyala"ya basın, <b>WhatsApp Business</b>'ta müşterinin sohbetine yapıştırıp gönderin.</div>
     <div class="eylemler" id="a-eylemler"></div>`;
   sekilGoster(true);
   toplamGoster();
@@ -642,8 +640,8 @@ function eylemleriCiz(){
   let h = dugme("kaydet", "Kaydet");
   // iPhone'da bağlantı çoğu zaman kişisel WhatsApp'ı açtığı için ana yol kopyala-yapıştır.
   if(!t.onayZamani && KAPALI.indexOf(d) < 0){
-    if(IPHONE){ h += dugme("kopyala", "Bilgi formu mesajını kopyala", "wa"); h += dugme("fiyat", "WhatsApp'ta aç", "ikincil"); }
-    else { h += dugme("fiyat", "Bilgi formunu WhatsApp'tan gönder", "wa"); h += dugme("kopyala", "Mesajı kopyala", "ikincil"); }
+    // Tüm cihazlarda yalnızca kopyala (kullanıcı isteği: "WhatsApp'ta aç / WhatsApp'tan gönder" kaldırıldı).
+    h += dugme("kopyala", "Bilgi formu mesajını kopyala", "wa");
   }
   if(d === "Yeni" || d === "Fiyat verildi") h += dugme("onay", "Müşteri onayladı", "ikincil");
   if(d !== "İptal") h += dugme("yazdir", d === "Değişti" ? "Yeniden yazdır" : "Fişi yazdır", d === "Değişti" ? "" : "ikincil");
@@ -823,7 +821,7 @@ async function eylem(e){
     if(!o.anahtar) return bildir("Bu talebin onay bağlantısı yok. Paneli yenileyip tekrar deneyin.", true);
     if(e === "fiyat") waAc(telWa(o.telefon), fiyatMesaji(o));
     else if(await kopyala(fiyatMesaji(o))) bildir("Mesaj kopyalandı ✓ WhatsApp Business'ta " + (telWa(o.telefon) ? telGoster(telWa(o.telefon)) + " sohbetine" : "müşterinin sohbetine") + " yapıştırın.");
-    else return bildir("Kopyalanamadı. \"WhatsApp'ta aç\"ı kullanın.", true);
+    else return bildir("Kopyalanamadı. Tekrar deneyin.", true);
     dugmeler.forEach(b => b.disabled = true);
     try{
       if(await kaydet(true) && talepBul(acik).durum === "Yeni" && o.fiyat > 0) await durum("Fiyat verildi");
