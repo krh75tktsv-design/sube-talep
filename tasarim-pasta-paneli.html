@@ -788,6 +788,13 @@ function siparisOzetMetni(t, baslik, son){
   ekle("Ödeme", t.odeme);
   const f = Number(t.fiyat) || 0, u = adresli ? (Number(t.teslimatUcreti) || 0) : 0;
   if(f) ekle("Tutar", tl(f + u) + (u ? " (pasta " + tl(f) + " + teslimat " + tl(u) + ")" : ""));
+  // İBAN ile ödemede hesap bilgisi özete eklenir (Ayarlar sekmesindeki iban / hesapAdi)
+  const ay = (VERI && VERI.ayar) || {};
+  if((t.odeme === "İBAN ile ödeme" || t.odeme === "IBAN havale") && ay.iban){
+    s.push(""); s.push("IBAN: " + ay.iban);
+    if(ay.hesapAdi) s.push("Hesap adı: " + ay.hesapAdi);
+    s.push("Açıklamaya sipariş no (" + t.no + ") yazmanızı rica ederiz.");
+  }
   if(son){ s.push(""); s.push(son); }
   return s.join("\n");
 }
