@@ -654,8 +654,8 @@ function eylemleriCiz(){
   if(["Yazdırıldı", "Onaylandı", "Değişti"].indexOf(d) >= 0) h += dugme("teslim", "Teslim edildi", "ikincil");
   if(t.teslimTarihi && KAPALI.indexOf(d) < 0) h += dugme("ertele", "Ertele (tarih belirsiz)", "ikincil");
   if(d !== "İptal") h += dugme("odeme", odendiMi(t) ? "Ödemeyi geri al" : "Ödeme alındı", "ikincil");
-  if(d !== "İptal") h += dugme("ozet", IPHONE ? "Sipariş özetini kopyala" : "Sipariş özetini gönder", "ikincil");
-  // "Müşteriye yaz" düğmesi kaldırıldı (kullanıcı isteği); sohbete "Sipariş özetini gönder" ile gidilir.
+  if(d !== "İptal") h += dugme("ozet", "Sipariş özetini kopyala", "ikincil");   // tüm cihazlarda kopyalanır (kullanıcı isteği)
+  // "Müşteriye yaz" düğmesi kaldırıldı (kullanıcı isteği); özet "Sipariş özetini kopyala" ile sohbete yapıştırılır.
   h += '<span class="bosluk"></span>';
   h += dugme("kapat", "Kapat", "ikincil");
   $("a-eylemler").innerHTML = h;
@@ -824,7 +824,6 @@ async function eylem(e){
     // Kaydedilmemiş değişiklikler de özete girsin diye formdaki güncel değerler kullanılır.
     const o = Object.assign({}, t, formAlanlari());
     const m = siparisOzetMetni(o, "Sipariş özetiniz:", "Değişiklik varsa bu mesaja yazabilirsiniz.");
-    if(!IPHONE && telWa(o.telefon)) return waAc(telWa(o.telefon), m);
     return bildir(await kopyala(m) ? "Özet kopyalandı ✓ WhatsApp Business'ta " + (telWa(o.telefon) ? telGoster(telWa(o.telefon)) + " sohbetine" : "müşterinin sohbetine") + " yapıştırın." : "Kopyalanamadı.", false);
   }
   if(e === "fiyat" || e === "kopyala"){
