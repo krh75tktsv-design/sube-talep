@@ -18,7 +18,11 @@
 const ILK_KISILER = ["Serkan Salihoğlu"];
 const ALIM_NOKTALARI = ["Nişantaşı", "Fulya", "Maslak", "Atölye", "Kireçburnu"];
 const CIKIS_YERLERI = ["Atölyeden müşteriye", "Nişantaşı", "Fulya", "Maslak", "Kireçburnu"];
-const ODEMELER = { adres: ["IBAN havale", "Kredi kartı linki"], mekan: ["IBAN havale", "Kredi kartı linki"], sube: ["IBAN havale", "Kredi kartı", "Nakit"] };
+const ODEME_YONTEMLERI = ["Kapıda Kredi Kartı", "Kapıda Nakit", "İBAN ile ödeme", "Kredi kartı link uzaktan ödeme"];
+const ODEMELER = { adres: ODEME_YONTEMLERI, mekan: ODEME_YONTEMLERI, sube: ODEME_YONTEMLERI };
+const ODEME_IBAN = "İBAN ile ödeme";
+// Eski kayıtlardaki ödeme adları okunurken yenisine çevrilir (2026-12-19).
+const ESKI_ODEME = { "IBAN havale": "İBAN ile ödeme", "Kredi kartı linki": "Kredi kartı link uzaktan ödeme", "Kredi kartı": "Kapıda Kredi Kartı", "Nakit": "Kapıda Nakit" };
 // Teslim şekilleri: sube = şubeden alım, adres = adrese teslim, mekan = mekâna (restoran, kafe) teslim (rezervasyon sahibi sorulur).
 const TESLIM_SEKILLERI = ["sube", "adres", "mekan"];
 function adresli(sekil) { return sekil === "adres" || sekil === "mekan"; }
@@ -233,6 +237,7 @@ function tumSatirlar(ad) {
   return s.getRange(2, 1, s.getLastRow() - 1, alanlar.length).getValues().map(function (r, i) {
     const o = { _satir: i + 2 };
     alanlar.forEach(function (a, j) { o[a[1]] = hucreOku(r[j], a[2]); });
+    if (o.odeme && ESKI_ODEME[o.odeme]) o.odeme = ESKI_ODEME[o.odeme];
     return o;
   });
 }
@@ -363,7 +368,7 @@ function talepGonder(t) {
     faturaSubesi: faturaKurali({ teslimSekli: teslimSekli, alimNoktasi: alimNoktasi }),
   });
   const sonuc = { ok: true, no: no };
-  if (odeme === "IBAN havale") { const ay = ayarlar(); sonuc.iban = ay.iban || ""; sonuc.hesapAdi = ay.hesapAdi || ""; }
+  if (odeme === ODEME_IBAN) { const ay = ayarlar(); sonuc.iban = ay.iban || ""; sonuc.hesapAdi = ay.hesapAdi || ""; }
   return sonuc;
 }
 
@@ -488,7 +493,7 @@ function onayOzeti(r, ibanGoster) {
     ad: r.ad, teslimSaati: r.teslimSaati, icMalzeme: r.icMalzeme, pastaYazisi: r.pastaYazisi, tasarimNotu: r.tasarimNotu,
     adres: r.adres, odeme: r.odeme, rezervasyonAdi: r.rezervasyonAdi, alerji: r.alerji, kvkkGerekli: !r.kvkkOnay, telefonGerekli: !r.telefon, onaylandi: onaylandiMi(r),
   };
-  if (ibanGoster && r.odeme === "IBAN havale") { o.iban = ay.iban || ""; o.hesapAdi = ay.hesapAdi || ""; }
+  if (ibanGoster && r.odeme === ODEME_IBAN) { o.iban = ay.iban || ""; o.hesapAdi = ay.hesapAdi || ""; }
   return o;
 }
 

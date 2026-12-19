@@ -408,9 +408,12 @@ function listeCiz(){
   kucukFotolariYukle();
 }
 
-// Listede bilgi etiketleri: şubeden alımda şube, adrese/mekâna teslimde ilçe, ödeme kredi kartı ise "KK", link ise "Link", havale ise "IBAN".
+// Listede bilgi etiketleri: şubeden alımda şube, adrese/mekâna teslimde ilçe, ödeme yöntemi kısaltması (Kapıda KK, Kapıda Nakit, IBAN, Link).
 // Listede görünen tutar: pasta + (adrese/mekâna teslimde) teslimat ücreti. Müşteriye söylenen tutarla aynı olsun.
 const toplamTutar = t => (Number(t.fiyat) || 0) + (adresliMi(t.teslimSekli) ? (Number(t.teslimatUcreti) || 0) : 0);
+// Ödeme yöntemi kısaltmaları (eski adlar da tanınır)
+const ODEME_ETIKET = { "Kapıda Kredi Kartı":"Kapıda KK", "Kapıda Nakit":"Kapıda Nakit", "İBAN ile ödeme":"IBAN", "Kredi kartı link uzaktan ödeme":"Link",
+  "Kredi kartı":"Kapıda KK", "Nakit":"Kapıda Nakit", "IBAN havale":"IBAN", "Kredi kartı linki":"Link" };
 const odendiMi = t => !!t.odemeAlindi || t.durum === "Ödendi";
 function etiketlerHtml(t){
   const e = [];
@@ -419,9 +422,8 @@ function etiketlerHtml(t){
   else if(t.durum === "Teslim edildi") e.push(`<span class="rozet e-bekliyor">Ödeme bekliyor</span>`);
   if(adresliMi(t.teslimSekli)){ if(t.bolge) e.push(`<span class="rozet e-ilce">📍 ${esc(t.bolge)}</span>`); }
   else if(t.alimNoktasi) e.push(`<span class="rozet e-sube e-${esc(t.alimNoktasi)}">${esc(t.alimNoktasi)}</span>`);
-  if(t.odeme === "Kredi kartı") e.push(`<span class="rozet e-odeme">KK</span>`);
-  else if(t.odeme === "Kredi kartı linki") e.push(`<span class="rozet e-odeme">Link</span>`);
-  else if(t.odeme === "IBAN havale") e.push(`<span class="rozet e-odeme">IBAN</span>`);
+  const oe = ODEME_ETIKET[t.odeme];
+  if(oe) e.push(`<span class="rozet e-odeme">${oe}</span>`);
   return e.length ? `<div class="etiketler">${e.join("")}</div>` : "";
 }
 
