@@ -347,7 +347,10 @@ function aktifMi(t){
   if((t.durum === "Yeni" || t.durum === "Fiyat verildi") && t.teslimTarihi < VERI.bugun) return false;
   return true;
 }
-const kimlik = t => t.ad || telGoster(t.telefon) || "(isim yok)";
+// Müşteri adı yoksa (panelden şube için açılan talepler): çıkış yeri bir şubeyse o, değilse alım şubesi yazılır.
+const subeAdi = t => { const c = t.cikisYeri && t.cikisYeri !== "Atölyeden müşteriye" ? t.cikisYeri : (t.teslimSekli === "sube" ? t.alimNoktasi : "");
+  return c ? c + " Şubesi" : ""; };
+const kimlik = t => t.ad || (!t.telefon && subeAdi(t)) || telGoster(t.telefon) || subeAdi(t) || "(isim yok)";
 // Teslim şekli: sube (şubeden alım), adres (adrese teslim), mekan (mekâna teslim; rezervasyon sahibi)
 const adresliMi = s => s === "adres" || s === "mekan";
 // Fatura kuralı (sunucudakiyle aynı): şubeden alımda alınan şube, adrese/mekâna teslimde Nişantaşı.
@@ -924,7 +927,7 @@ async function fisYazdir(t){
     ${ortak.degisti}${ortak.ust}${ortak.teslim}
       <div class="f-kutu f-musteri">
         ${adres ? `<div>${esc(t.adres)} · ${esc(t.bolge)}</div>${t.rezervasyonAdi ? `<div>Rezervasyon: ${esc(t.rezervasyonAdi)}</div>` : ""}` : `<div>Şubeden alım: ${esc(t.alimNoktasi)}</div>`}
-        <div>${esc(t.ad)} · ${esc(telGoster(t.telefon))}</div>
+        <div>${esc(kimlik(t))}${t.telefon ? " · " + esc(telGoster(t.telefon)) : ""}</div>
         <div class="f-fiyat">${esc(f)}${adres && t.teslimatUcreti ? ` <small>+ teslimat ${esc(tl(t.teslimatUcreti))}</small>` : ""}</div>
         ${adres && t.teslimatUcreti && t.fiyat ? `<div class="f-toplam">Toplam: ${esc(tl(Number(t.fiyat) + Number(t.teslimatUcreti)))}</div>` : ""}
         <div class="f-odeme">Ödeme: ${esc(t.odeme)}${t.durum !== "İptal" && odendiMi(t) ? ' · <b class="f-odendi">ÖDENDİ ✓</b>' : ""}</div>
