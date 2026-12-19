@@ -537,7 +537,6 @@ async function ac(no){
         <div id="a-rez-k"><label for="a-rez" style="margin-top:8px;">Rezervasyon sahibi</label><input type="text" id="a-rez" value="${esc(t.rezervasyonAdi)}"></div></div>
       <div class="satir"><label for="a-odeme">Ödeme yöntemi</label><select id="a-odeme"></select></div>
     </fieldset>
-    <div class="ipucu" style="margin-top:8px;">Müşteri fiyatı kabul edince: "Bilgi formu mesajını kopyala"ya basın, <b>WhatsApp Business</b>'ta müşterinin sohbetine yapıştırıp gönderin.</div>
     <div class="eylemler" id="a-eylemler"></div>`;
   sekilGoster(true);
   toplamGoster();
@@ -644,17 +643,14 @@ function eylemleriCiz(){
   if(saltOkunur()){ $("a-eylemler").innerHTML = '<span class="bosluk"></span>' + dugme("kapat", "Kapat", "ikincil"); return; }
   let h = dugme("kaydet", "Kaydet");
   // iPhone'da bağlantı çoğu zaman kişisel WhatsApp'ı açtığı için ana yol kopyala-yapıştır.
-  if(!t.onayZamani && KAPALI.indexOf(d) < 0){
-    // Tüm cihazlarda yalnızca kopyala (kullanıcı isteği: "WhatsApp'ta aç / WhatsApp'tan gönder" kaldırıldı).
-    h += dugme("kopyala", "Bilgi formu mesajını kopyala", "wa");
-  }
+  // "Bilgi formu mesajını kopyala" düğmesi kaldırıldı (kullanıcı isteği, 2026-12-19).
   if(d === "Yeni" || d === "Fiyat verildi") h += dugme("onay", "Müşteri onayladı", "ikincil");
   if(d !== "İptal") h += dugme("yazdir", d === "Değişti" ? "Yeniden yazdır" : "Fişi yazdır", d === "Değişti" ? "" : "ikincil");
   if(d === "Değişti") h += dugme("gerekyok", "Yeniden yazdırmaya gerek yok", "ikincil");
   if(["Yazdırıldı", "Onaylandı", "Değişti"].indexOf(d) >= 0) h += dugme("teslim", "Teslim edildi", "ikincil");
   if(t.teslimTarihi && KAPALI.indexOf(d) < 0) h += dugme("ertele", "Ertele (tarih belirsiz)", "ikincil");
   if(d !== "İptal") h += dugme("odeme", odendiMi(t) ? "Ödemeyi geri al" : "Ödeme alındı", "ikincil");
-  if(d !== "İptal") h += dugme("ozet", "Sipariş özetini kopyala", "ikincil");   // tüm cihazlarda kopyalanır (kullanıcı isteği)
+  if(d !== "İptal") h += dugme("ozet", "Sipariş özetini kopyala", "wa");   // tüm cihazlarda kopyalanır (kullanıcı isteği)
   // "Müşteriye yaz" düğmesi kaldırıldı (kullanıcı isteği); özet "Sipariş özetini kopyala" ile sohbete yapıştırılır.
   h += '<span class="bosluk"></span>';
   h += dugme("kapat", "Kapat", "ikincil");
